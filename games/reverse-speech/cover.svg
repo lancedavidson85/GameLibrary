@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700">
+  <title>Reverse Speech</title>
+  <defs>
+    <path id="r" d="M0 120V0H42A33 33 0 0 1 42 66H0M38 66L78 120"/>
+    <path id="e" d="M74 0H0V120H74M0 60H62"/>
+    <path id="v" d="M0 0L39 120L78 0"/>
+    <path id="s" d="M76 22C70 6 56 0 39 0C17 0 2 11 2 30C2 51 20 55 39 60C60 65 78 70 78 90C78 110 60 120 39 120C20 120 6 113 0 97"/>
+    <path id="p" d="M0 120V0H42A34 34 0 0 1 42 68H0"/>
+    <path id="c" d="M77 26C70 8 57 0 41 0C15 0 0 23 0 60C0 97 15 120 41 120C57 120 70 112 77 94"/>
+    <path id="h" d="M0 0V120M76 0V120M0 60H76"/>
+    <path id="wave" d="M45 345v-40M65.500 345v-96M86 345v-140M106.500 345v-126M127 345v-84M147.500 345v-46M168 345v-24M188.500 345v-58M209 345v-104M229.500 345v-88M250 345v-36M270.500 345v-18M291 345v-64M311.500 345v-112M332 345v-144M352.500 345v-132M373 345v-100M393.500 345v-70M414 345v-44M434.500 345v-26M455 345v-14"/>
+  </defs>
+  <rect width="500" height="700" fill="#1a0b3b"/>
+  <use href="#wave" stroke="#4ff3ff" stroke-width="11"/>
+  <use href="#wave" stroke="#ff4fd8" stroke-width="11" transform="translate(500 700) scale(-1 -1)"/>
+  <g fill="none" stroke-width="21" stroke-linejoin="round">
+    <g stroke="#f6efff" transform="translate(44 48) scale(.64 .85)">
+      <use href="#r"/><use href="#e" x="95"/><use href="#v" x="187"/><use href="#e" x="285"/><use href="#r" x="380"/><use href="#s" x="474"/><use href="#e" x="572"/>
+    </g>
+    <g stroke="#ff4fd8" transform="translate(456 550) scale(-.75 .85)">
+      <use href="#s"/><use href="#p" x="97"/><use href="#e" x="190"/><use href="#e" x="282"/><use href="#c" x="373"/><use href="#h" x="471"/>
+    </g>
+  </g>
+</svg>
