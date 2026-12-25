@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameLibrary: free games, never due back</title>
+<meta name="description" content="A lending library of free browser games. No sign-up, nothing to install. Pull a box off the shelf and play.">
+<meta name="theme-color" content="#cbe5da">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GameLibrary">
+<meta property="og:description" content="Free browser games, never due back. Pull a box off the shelf and play.">
+<meta property="og:url" content="https://lancedavidson85.github.io/GameLibrary/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Public+Sans:wght@400;600;700&family=Zilla+Slab:wght@600;700&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="./">GameLibrary</a>
+  <nav aria-label="Main">
+    <a href="#rules">House rules</a>
+    <a href="https://github.com/lancedavidson85/GameLibrary/issues/new?title=Game%20idea%3A%20">Suggest a game</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" aria-label="The shelf">
+    <div class="wrap hero-grid">
+      <div class="intro">
+        <h1>Free games.<br>Never due back.</h1>
+        <p>Pull a box off the shelf and play it right here in your browser.</p>
+      </div>
+      <div class="shelf" id="shelf" role="group" aria-label="Games on the shelf"></div>
+      <article class="card" id="card" aria-live="polite">
+        <noscript>
+          <h2>Reverse Speech</h2>
+          <p>The games here need JavaScript. Turn it on, then <a href="games/reverse-speech/">play Reverse Speech</a>.</p>
+        </noscript>
+      </article>
+    </div>
+    <div class="board" aria-hidden="true"></div>
+  </section>
+
+  <section class="rules" id="rules">
+    <div class="wrap rules-grid">
+      <h2 class="sign"><s>Quiet, please.</s><span>Noise encouraged.</span></h2>
+      <dl>
+        <div><dt>You don’t need a card</dt><dd>There’s no account and no sign-up. Pick a box and press play.</dd></div>
+        <div><dt>There’s nothing to install</dt><dd>Every game opens in your browser, on a phone or a computer.</dd></div>
+        <div><dt>Your stamps stay with you</dt><dd>Each time you play, the game’s card gets a date stamp. It’s saved on your device and nowhere else.</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GameLibrary by <a href="https://github.com/lancedavidson85">lancedavidson85</a></span>
+    <a href="https://github.com/lancedavidson85/GameLibrary">Source on GitHub</a>
+  </div>
+</footer>
+
+<script src="games.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>
