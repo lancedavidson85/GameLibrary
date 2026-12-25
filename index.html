@@ -26,22 +26,27 @@
 </header>
 
 <main>
-  <section class="hero" aria-label="The shelf">
-    <div class="wrap hero-grid">
-      <div class="intro">
-        <h1>Free games.<br>Never due back.</h1>
-        <p>Pull a box off the shelf and play it right here in your browser.</p>
-      </div>
-      <div class="shelf" id="shelf" role="group" aria-label="Games on the shelf"></div>
-      <article class="card" id="card" aria-live="polite">
-        <noscript>
-          <h2>Reverse Speech</h2>
-          <p>The games here need JavaScript. Turn it on, then <a href="games/reverse-speech/">play Reverse Speech</a>.</p>
-        </noscript>
-      </article>
+  <div class="wrap intro">
+    <h1>Free games.<br>Never due back.</h1>
+    <div class="desk">
+      <p>Pull a box off the shelf and play it right here in your browser.</p>
+      <form class="finder" role="search" onsubmit="return false">
+        <label for="find">Find a game</label>
+        <input id="find" type="search" autocomplete="off" placeholder="Try dragon">
+        <button id="surprise" type="button">Surprise me</button>
+      </form>
+      <p class="found" id="found" role="status"></p>
     </div>
-    <div class="board" aria-hidden="true"></div>
-  </section>
+  </div>
+  <div class="wrap stacks">
+    <div class="shelves" id="shelves"></div>
+    <article class="card" id="card" aria-label="Game off the shelf" aria-live="polite">
+      <noscript>
+        <h2>The shelves need JavaScript</h2>
+        <p>So do the games. Turn it on and reload the page to see them.</p>
+      </noscript>
+    </article>
+  </div>
 
   <section class="rules" id="rules">
     <div class="wrap rules-grid">
@@ -49,7 +54,7 @@
       <dl>
         <div><dt>You don’t need a card</dt><dd>There’s no account and no sign-up. Pick a box and press play.</dd></div>
         <div><dt>There’s nothing to install</dt><dd>Every game opens in your browser, on a phone or a computer.</dd></div>
-        <div><dt>Your stamps stay with you</dt><dd>Each time you play, the game’s card gets a date stamp. It’s saved on your device and nowhere else.</dd></div>
+        <div><dt>Your stamps stay with you</dt><dd>Each time you play, the game’s card gets a date stamp. Stamps, scores and player names are saved on your device and nowhere else.</dd></div>
       </dl>
     </div>
   </section>

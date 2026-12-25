@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Fit falling shapes into complete rows and keep the stack below the skyline.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<title>Prism Drop</title>
+  <style>
+    :root{color-scheme:dark;--text:#f2f4ff;--muted:#9ea5c5;--panel:#11162bdc;--edge:#777eaa2b;--violet:#9f82ff;--mint:#66f5ce;--coral:#ff7f9c}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;overflow-x:hidden;background:#070912;color:var(--text);font-family:Inter,ui-rounded,"Segoe UI",system-ui,sans-serif}
+    body{min-height:100dvh;background:radial-gradient(ellipse at 12% 20%,#34225b88,transparent 38%),radial-gradient(ellipse at 88% 70%,#12534c66,transparent 35%),linear-gradient(145deg,#090b17,#0d1020)}
+    button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+    button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+    .app{width:min(1100px,100%);min-height:100dvh;margin:auto;padding:clamp(10px,2vw,24px);display:grid;grid-template-rows:auto 1fr auto;gap:12px}
+    header{display:flex;align-items:center;gap:10px}
+    .brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+    .logo{width:40px;height:40px;border-radius:11px;background:conic-gradient(from 45deg,var(--violet),var(--mint),#ffd166,var(--coral),var(--violet));padding:3px;box-shadow:0 0 30px #947aff33}
+    .logo::after{content:"";display:block;width:100%;height:100%;border-radius:8px;background:#101426}
+    h1{margin:0;font-size:clamp(1.18rem,3vw,1.65rem);line-height:1}.tag{color:var(--mint);font-size:.66rem;letter-spacing:.15em;text-transform:uppercase;margin-top:4px}
+    .icon{min-width:42px;height:40px;border:1px solid var(--edge);border-radius:11px;background:#151a31d9;cursor:pointer}
+    .icon:hover{background:#202744;border-color:#9c86ff66}
+    main{display:grid;grid-template-columns:minmax(160px,1fr) minmax(240px,350px) minmax(160px,1fr);gap:clamp(10px,2vw,20px);align-items:center;justify-content:center}
+    .column{display:grid;gap:11px;align-content:center}
+    .panel{background:linear-gradient(145deg,#171b31eb,#0f1427e8);border:1px solid var(--edge);border-radius:17px;padding:13px;box-shadow:0 18px 45px #0005}
+    .panel h2{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 11px}
+    .score-main{font-size:clamp(1.8rem,3.7vw,2.7rem);font-weight:900;letter-spacing:-.055em;color:#fff;text-shadow:0 0 20px #9f82ff3b}
+    .score-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    .metric{padding:9px;border:1px solid #fff1;border-radius:10px;background:#080d1c80}
+    .metric span{display:block;color:var(--muted);font-size:.6rem;text-transform:uppercase;letter-spacing:.12em}.metric strong{display:block;font-size:1.05rem;margin-top:3px}
+    .board-wrap{position:relative;padding:9px;background:linear-gradient(145deg,#252a49,#0d1224);border:1px solid #aaaee833;border-radius:20px;box-shadow:0 22px 60px #0008,0 0 45px #9b75ff12}
+    #game{display:block;width:100%;height:auto;aspect-ratio:1/2;border-radius:12px;background:#070b16;touch-action:none}
+    .overlay{position:absolute;inset:9px;border-radius:12px;display:grid;place-items:center;padding:22px;background:linear-gradient(145deg,#090d1ce8,#17142add);backdrop-filter:blur(4px);text-align:center}
+    .overlay[hidden]{display:none}
+    .dialog{max-width:320px}
+    .pill{display:inline-block;padding:6px 10px;border:1px solid #66f5ce55;border-radius:99px;color:var(--mint);font-size:.68rem;letter-spacing:.13em;text-transform:uppercase}
+    .dialog h2{font-size:clamp(2.1rem,6vw,3.5rem);letter-spacing:-.06em;line-height:.9;margin:14px 0 9px}
+    .dialog p{color:#afb5d2;line-height:1.5;font-size:.9rem;margin:0 0 19px}
+    .primary{border:0;border-radius:12px;padding:13px 22px;color:#101426;font-weight:850;background:linear-gradient(110deg,var(--mint),#bbf78d);cursor:pointer;box-shadow:0 8px 25px #66f5ce26}
+    .primary:hover{filter:brightness(1.08)}
+    .preview-row{display:flex;align-items:center;justify-content:center;min-height:73px}
+    .preview{width:112px;height:68px}
+    .next-list{display:grid;gap:7px}.next-list canvas{display:block;width:100%;height:54px;background:#090e1f;border:1px solid #ffffff0c;border-radius:10px}
+    .keys{margin:0;padding:0;list-style:none;color:var(--muted);font-size:.77rem;line-height:1.55}.keys li+li{margin-top:6px}
+    kbd{font:600 .66rem ui-monospace,monospace;background:#252a43;border:1px solid #444c70;border-bottom-color:#626b92;border-radius:4px;padding:2px 5px;color:#dce1ff;white-space:nowrap}
+    .touch-controls{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+    .touch-panel{grid-column:1/-1}
+    .touch{min-width:0;height:51px;border:1px solid #9c86ff48;border-radius:12px;background:linear-gradient(#252a4a,#13182e);font-size:1.2rem;font-weight:700;cursor:pointer;touch-action:none;user-select:none;box-shadow:0 4px #080b16}
+    .touch:active,.touch.active{transform:translateY(2px);box-shadow:0 2px #080b16;background:#34355e}
+    .touch.wide{grid-column:span 2;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase}.touch.hard{background:linear-gradient(#315e58,#173b3b);border-color:#66f5ce50}
+    footer{text-align:center;color:#626b8a;font-size:.7rem}
+    @media(max-width:720px){
+      main{grid-template-columns:1fr minmax(210px,310px);grid-template-areas:"left board" "right board" "touch touch";align-items:stretch}
+      .left{grid-area:left}.right{grid-area:right}.board-wrap{grid-area:board}.touch-panel{grid-area:touch}
+      .instructions{display:none}.next-list{grid-template-columns:repeat(3,1fr)}.next-list canvas:nth-child(n+4){display:none}
+      .column{align-content:start}.panel{padding:10px}
+    }
+    @media(max-width:430px){
+      .app{padding:8px;gap:8px}.tag{display:none}
+      main{grid-template-columns:1fr minmax(190px,275px);gap:8px}
+      .board-wrap{padding:6px}.overlay{inset:6px}.left .panel:not(:first-child),.hold-panel{display:none}
+      .score-grid{grid-template-columns:1fr;margin-top:7px}.score-grid .metric:nth-child(3){display:none}
+      .metric{padding:6px}.metric span{font-size:.55rem}.metric strong{font-size:.95rem}
+      .next-list{grid-template-columns:1fr}.next-list canvas:nth-child(n+3){display:none}
+      .touch{height:48px}.panel h2{margin-bottom:7px}
+    }
+    @media(min-width:721px) and (max-height:760px){.app{max-width:900px}.board-wrap{max-width:min(320px,calc((100dvh - 115px)/2))}.instructions{display:none}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  a.icon{display:inline-grid;place-items:center;color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand"><div class="logo" aria-hidden="true"></div><div><h1>Prism Drop</h1><div class="tag">Stack the spectrum</div></div></div>
+      <a class="icon" href="../../" aria-label="Back to GameLibrary" title="Back to GameLibrary">📚</a>
+      <button class="icon" id="soundBtn" title="Sound" aria-label="Turn sound off">♪</button>
+      <button class="icon" id="pauseBtn" title="Pause" aria-label="Pause game">Ⅱ</button>
+    </header>
+    <main>
+      <section class="column left">
+        <div class="panel">
+          <h2>Run score</h2><div class="score-main" id="score">0</div>
+          <div class="score-grid">
+            <div class="metric"><span>Best</span><strong id="best">0</strong></div>
+            <div class="metric"><span>Level</span><strong id="level">1</strong></div>
+            <div class="metric"><span>Lines</span><strong id="lines">0</strong></div>
+          </div>
+        </div>
+        <div class="panel instructions">
+          <h2>Controls</h2>
+          <ul class="keys">
+            <li><kbd>← →</kbd> move · <kbd>↓</kbd> soft drop</li>
+            <li><kbd>Z</kbd> / <kbd>X</kbd> rotate · <kbd>↑</kbd> clockwise</li>
+            <li><kbd>Space</kbd> hard drop · <kbd>C</kbd> hold</li>
+            <li><kbd>P</kbd> pause</li>
+          </ul>
+        </div>
+      </section>
+      <div class="board-wrap">
+        <canvas id="game" width="300" height="600" aria-label="Prism Drop game board"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="dialog">
+            <span class="pill" id="badge">Spectrum awaiting</span>
+            <h2 id="overlayTitle">Prism Drop</h2>
+            <p id="overlayText">Fit falling shapes into complete rows. Clear lines, build combos, and keep the stack below the skyline.</p>
+            <button class="primary" id="startBtn">Start stacking</button>
+          </div>
+        </div>
+      </div>
+      <section class="column right">
+        <div class="panel hold-panel"><h2>Held</h2><div class="preview-row"><canvas id="hold" class="preview" width="224" height="136"></canvas></div></div>
+        <div class="panel"><h2>Next</h2><div class="next-list">
+          <canvas class="next" width="224" height="108"></canvas><canvas class="next" width="224" height="108"></canvas>
+          <canvas class="next" width="224" height="108"></canvas><canvas class="next" width="224" height="108"></canvas>
+        </div></div>
+      </section>
+      <section class="panel touch-panel" aria-label="Touch controls">
+        <h2>Touch controls</h2>
+        <div class="touch-controls">
+          <button class="touch" data-action="left" aria-label="Move left">←</button>
+          <button class="touch" data-action="right" aria-label="Move right">→</button>
+          <button class="touch" data-action="rotateLeft" aria-label="Rotate counterclockwise">↶</button>
+          <button class="touch" data-action="rotateRight" aria-label="Rotate clockwise">↷</button>
+          <button class="touch" data-action="soft" aria-label="Soft drop">↓</button>
+          <button class="touch" data-action="hold" aria-label="Hold piece">C</button>
+          <button class="touch wide hard" data-action="hard" aria-label="Hard drop">Drop</button>
+          <button class="touch wide" data-action="hold" aria-label="Hold piece">Hold</button>
+          <button class="touch wide" data-action="pause" aria-label="Pause game">Pause</button>
+        </div>
+      </section>
+    </main>
+    <footer>Prism Drop · An original line-clearing arcade game</footer>
+  </div>
+  <script>
+  (() => {
+    "use strict";
+    const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+    const overlay=document.getElementById("overlay"),startBtn=document.getElementById("startBtn");
+    const badge=document.getElementById("badge"),overlayTitle=document.getElementById("overlayTitle"),overlayText=document.getElementById("overlayText");
+    const scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),levelEl=document.getElementById("level"),linesEl=document.getElementById("lines");
+    const pauseBtn=document.getElementById("pauseBtn"),soundBtn=document.getElementById("soundBtn"),holdCanvas=document.getElementById("hold");
+    const nextCanvases=[...document.querySelectorAll(".next")];
+    const COLS=10,ROWS=20,CELL=30;
+    const pieces=[
+      {c:"#6ce7ff",s:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]]},
+      {c:"#6f88ff",s:[[1,0,0],[1,1,1],[0,0,0]]},
+      {c:"#ffad5c",s:[[0,0,1],[1,1,1],[0,0,0]]},
+      {c:"#ffe16a",s:[[1,1],[1,1]]},
+      {c:"#6ff2b3",s:[[0,1,1],[1,1,0],[0,0,0]]},
+      {c:"#b989ff",s:[[0,1,0],[1,1,1],[0,0,0]]},
+      {c:"#ff7696",s:[[1,1,0],[0,1,1],[0,0,0]]}
+    ];
+    let board,current,queue=[],bag=[],held=null,canHold=true,score=0,level=1,lines=0,state="menu",lastTime=0,dropTimer=0;
+    let best=readBest(),soundOn=true,audio,repeatTimer=null,repeatDelay=null;
+    bestEl.textContent=best;
+    function readBest(){try{return Number.parseInt(localStorage.getItem("prismDropBest")||"0",10)||0}catch(_){return 0}}
+    function saveBest(){try{localStorage.setItem("prismDropBest",String(best))}catch(_){}}
+    function beep(f,d=.08,t="triangle"){
+      if(!soundOn)return;
+      try{audio||=new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();
+        o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.065,audio.currentTime+.008);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);
+        o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d+.02)}catch(_){}
+    }
+    function shuffledBag(){const b=pieces.map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+    function take(){if(bag.length===0)bag=shuffledBag();return bag.pop()}
+    function fillQueue(){while(queue.length<5)queue.push(take())}
+    function reset(){
+      board=Array.from({length:ROWS},()=>Array(COLS).fill(null));queue=[];bag=[];held=null;canHold=true;score=lines=0;level=1;dropTimer=0;fillQueue();spawn();updateStats();
+    }
+    function spawn(type){
+      fillQueue();const index=type===undefined?queue.shift():type;
+      const shape=pieces[index].s.map(row=>row.slice());
+      current={index,shape,x:Math.floor((COLS-shape[0].length)/2),y:-1};
+      fillQueue();drawPreviews();
+      if(collides(current,0,0))gameOver();
+      return current;
+    }
+    function collides(piece,dx=0,dy=0,shape=piece.shape){
+      for(let y=0;y<shape.length;y++)for(let x=0;x<shape[y].length;x++)if(shape[y][x]){
+        const bx=piece.x+x+dx,by=piece.y+y+dy;
+        if(bx<0||bx>=COLS||by>=ROWS||(by>=0&&board[by][bx]))return true;
+      }
+      return false;
+    }
+    function move(dx){if(state!=="playing"||collides(current,dx,0))return;current.x+=dx;beep(150,.025,"sine")}
+    function rotate(clockwise){
+      if(state!=="playing")return;
+      const n=current.shape.length,rotated=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>clockwise?current.shape[n-1-x][y]:current.shape[x][n-1-y]));
+      for(const kick of [0,-1,1,-2,2])if(!collides(current,kick,0,rotated)){current.shape=rotated;current.x+=kick;beep(300,.045);return}
+    }
+    function softDrop(manual=false){
+      if(state!=="playing")return;
+      if(!collides(current,0,1)){current.y++;if(manual){score++;updateStats()}dropTimer=0}else lock();
+    }
+    function ghostY(){let distance=0;while(!collides(current,0,distance+1))distance++;return current.y+distance}
+    function hardDrop(){
+      if(state!=="playing")return;
+      let distance=0;while(!collides(current,0,distance+1))distance++;
+      current.y+=distance;score+=distance*2;beep(105,.08,"square");lock();
+    }
+    function lock(){
+      let above=false;
+      current.shape.forEach((row,y)=>row.forEach((v,x)=>{if(v){const by=current.y+y;if(by<0)above=true;else board[by][current.x+x]=current.index}}));
+      if(above)return gameOver();
+      clearLines();canHold=true;spawn();dropTimer=0;
+    }
+    function clearLines(){
+      let cleared=0;
+      for(let y=ROWS-1;y>=0;y--)if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(COLS).fill(null));cleared++;y++}
+      if(cleared){
+        const reward=[0,100,300,500,800][cleared]*level;score+=reward;lines+=cleared;level=1+Math.floor(lines/10);
+        beep(520+cleared*90,.13,"triangle");updateStats();
+      }
+    }
+    function hold(){
+      if(state!=="playing"||!canHold)return;
+      const old=held;held=current.index;if(old===null)spawn();else spawn(old);canHold=false;beep(390,.07);
+      drawPreviews();
+    }
+    function updateStats(){
+      scoreEl.textContent=score.toLocaleString();bestEl.textContent=Math.max(best,score).toLocaleString();levelEl.textContent=level;linesEl.textContent=lines;
+    }
+    function showOverlay(kind,newBest=false){
+      if(kind==="paused"){badge.textContent="Stack suspended";overlayTitle.textContent="Paused";overlayText.textContent="Take a breath. Your spectrum is right where you left it.";startBtn.textContent="Resume"}
+      else{badge.textContent=`Final score · ${score.toLocaleString()}`;overlayTitle.textContent="Stack topped out";overlayText.textContent=newBest?"A new best! The skyline is ready for your next run.":"Good run. Find a tighter arrangement and build it higher.";startBtn.textContent="Stack again"}
+      overlay.hidden=false;
+    }
+    function start(){
+      if(state==="paused"){state="playing";overlay.hidden=true;lastTime=performance.now();pauseBtn.textContent="Ⅱ";return}
+      reset();state="playing";overlay.hidden=true;pauseBtn.textContent="Ⅱ";lastTime=performance.now();beep(440,.07);
+    }
+    function pause(){
+      if(state==="playing"){state="paused";showOverlay("paused");pauseBtn.textContent="▶"}
+      else if(state==="paused")start();
+    }
+    function gameOver(){
+      if(state==="over")return;state="over";stopRepeat();
+      const newBest=score>best;if(newBest){best=score;saveBest()}updateStats();beep(110,.35,"sawtooth");showOverlay("over",newBest);
+    }
+    function drawBlock(c,x,y,s,alpha=1){
+      ctx.save();ctx.globalAlpha=alpha;const p=ctx.createLinearGradient(x,y,x+s,y+s);p.addColorStop(0,pieces[c].c);p.addColorStop(1,pieces[c].c+"b8");
+      ctx.fillStyle=p;ctx.shadowBlur=alpha===1?9:0;ctx.shadowColor=pieces[c].c;ctx.beginPath();ctx.roundRect(x+1.5,y+1.5,s-3,s-3,4);ctx.fill();
+      ctx.shadowBlur=0;ctx.strokeStyle="#ffffff55";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+5,y+3);ctx.lineTo(x+s-5,y+3);ctx.stroke();ctx.restore();
+    }
+    function draw(){
+      ctx.clearRect(0,0,300,600);const g=ctx.createLinearGradient(0,0,0,600);g.addColorStop(0,"#0b1020");g.addColorStop(1,"#070a14");ctx.fillStyle=g;ctx.fillRect(0,0,300,600);
+      ctx.strokeStyle="#8a92bf12";ctx.lineWidth=1;for(let x=1;x<COLS;x++){ctx.beginPath();ctx.moveTo(x*CELL,0);ctx.lineTo(x*CELL,600);ctx.stroke()}for(let y=1;y<ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*CELL);ctx.lineTo(300,y*CELL);ctx.stroke()}
+      board?.forEach((row,y)=>row.forEach((v,x)=>{if(v!==null)drawBlock(v,x*CELL,y*CELL,CELL)}));
+      if(current&&(state==="playing"||state==="paused")){
+        const gy=ghostY();ctx.save();ctx.strokeStyle=pieces[current.index].c+"99";ctx.lineWidth=2;
+        current.shape.forEach((row,y)=>row.forEach((v,x)=>{if(v&&gy+y>=0){ctx.beginPath();ctx.roundRect((current.x+x)*CELL+4,(gy+y)*CELL+4,CELL-8,CELL-8,4);ctx.stroke()}}));ctx.restore();
+        current.shape.forEach((row,y)=>row.forEach((v,x)=>{if(v&&current.y+y>=0)drawBlock(current.index,(current.x+x)*CELL,(current.y+y)*CELL,CELL)}));
+      }
+    }
+    function drawMini(target,index){
+      const c=target.getContext("2d");c.clearRect(0,0,target.width,target.height);
+      if(index===null||index===undefined)return;
+      const shape=pieces[index].s,active=[];shape.forEach((row,y)=>row.forEach((v,x)=>{if(v)active.push([x,y])}));
+      const minX=Math.min(...active.map(p=>p[0])),maxX=Math.max(...active.map(p=>p[0])),minY=Math.min(...active.map(p=>p[1])),maxY=Math.max(...active.map(p=>p[1]));
+      const unit=Math.min((target.width-20)/(maxX-minX+1),(target.height-16)/(maxY-minY+1),25),ox=(target.width-(maxX-minX+1)*unit)/2,oy=(target.height-(maxY-minY+1)*unit)/2;
+      c.fillStyle=pieces[index].c;c.shadowBlur=8;c.shadowColor=pieces[index].c;
+      active.forEach(([x,y])=>{c.beginPath();c.roundRect(ox+(x-minX)*unit+2,oy+(y-minY)*unit+2,unit-4,unit-4,4);c.fill()});c.shadowBlur=0;c.fillStyle="#ffffff77";
+    }
+    function drawPreviews(){drawMini(holdCanvas,held);nextCanvases.forEach((c,i)=>drawMini(c,queue[i]))}
+    function frame(now){
+      const delta=Math.min(now-lastTime,100);lastTime=now;
+      if(state==="playing"){dropTimer+=delta;if(dropTimer>=Math.max(85,850*Math.pow(.82,level-1))){softDrop();dropTimer=0}}
+      draw();requestAnimationFrame(frame);
+    }
+    function act(action){
+      if(action==="pause")return pause();
+      if(action==="left")move(-1);else if(action==="right")move(1);else if(action==="soft")softDrop(true);
+      else if(action==="rotateLeft")rotate(false);else if(action==="rotateRight")rotate(true);else if(action==="hard")hardDrop();else if(action==="hold")hold();
+    }
+    function stopRepeat(){clearTimeout(repeatDelay);clearInterval(repeatTimer);repeatDelay=repeatTimer=null;document.querySelectorAll(".touch.active").forEach(b=>b.classList.remove("active"))}
+    document.querySelectorAll(".touch").forEach(button=>{
+      button.addEventListener("pointerdown",event=>{
+        event.preventDefault();button.setPointerCapture(event.pointerId);const action=button.dataset.action;act(action);button.classList.add("active");
+        if(["left","right","soft"].includes(action))repeatDelay=setTimeout(()=>{repeatTimer=setInterval(()=>act(action),65)},190);
+      });
+      button.addEventListener("pointerup",stopRepeat);button.addEventListener("pointercancel",stopRepeat);button.addEventListener("lostpointercapture",stopRepeat);
+    });
+    document.addEventListener("keydown",event=>{
+      if(event.repeat&&["ArrowUp"," ","z","Z","x","X","c","C","p","P","Escape","Enter"].includes(event.key))return;
+      if(["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," ","z","Z","x","X","c","C","p","P","Escape"].includes(event.key))event.preventDefault();
+      if(event.key==="ArrowLeft")move(-1);else if(event.key==="ArrowRight")move(1);else if(event.key==="ArrowDown")softDrop(true);
+      else if(event.key==="ArrowUp"||event.key==="x"||event.key==="X")rotate(true);else if(event.key==="z"||event.key==="Z")rotate(false);
+      else if(event.key===" ")hardDrop();else if(event.key==="c"||event.key==="C")hold();else if(["p","P","Escape"].includes(event.key))pause();
+      else if(event.key==="Enter"&&(state==="menu"||state==="over"))start();
+    });
+    startBtn.addEventListener("click",start);pauseBtn.addEventListener("click",pause);
+    soundBtn.addEventListener("click",()=>{soundOn=!soundOn;soundBtn.textContent=soundOn?"♪":"×";soundBtn.setAttribute("aria-label",soundOn?"Turn sound off":"Turn sound on");if(soundOn)beep(440)});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="playing")pause()});
+    board=Array.from({length:ROWS},()=>Array(COLS).fill(null));drawPreviews();requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
