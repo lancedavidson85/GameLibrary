@@ -13,14 +13,22 @@ It's a plain static site, so there's nothing to build or install.
 | --- | --- |
 | `slug` | The game's folder name inside `games/` |
 | `title` | Name on the box and the card |
+| `section` | Shelf it sits on: an `id` from `window.SECTIONS` in the same file |
 | `call` | Library-style call number, such as `793.7 REV` |
 | `blurb` | One or two sentences for the card |
 | `details` | Any label and value pairs, such as `Players: "1 to 8"` |
 | `color` | Box colour |
 | `ink` | Text colour on the box |
-| `cover` | Optional image in the game's folder. Without one, the box shows the title |
+| `art` | Box art as SVG shapes on a 200 × 280 canvas. The title prints over the top third |
+| `cover` | An image in the game's folder, used instead of `art` |
 
-The box, card and date stamps are created from that entry. The first game listed is the one shown off the shelf.
+The box, card and date stamps are created from that entry. The first game listed is the one shown off the shelf. Shelves appear in the order of `window.SECTIONS`.
+
+## Arcade games
+
+29 of the games share one engine in [`assets/arcade/`](assets/arcade/), which handles player profiles, settings and scores. Each page picks its game with `<body data-game="ID">`; the rest of the games are self-contained pages.
+
+The 3D arcade games and Forest Run load three.js from cdnjs, so they need an internet connection.
 
 ## Run it locally
 

@@ -1,14 +1,16 @@
 (() => {
   "use strict";
   const games = window.GAMES || [];
-  const shelf = document.getElementById("shelf");
+  const shelves = document.getElementById("shelves");
+  const find = document.getElementById("find");
+  const found = document.getElementById("found");
   const card = document.getElementById("card");
   const STORE = "gameLibrary.loans";
   const STAMPS = 3;
-  const PLACES = 8;
   const TILTS = [-5, 3, -2];
-  const TALL = [1, 0.93, 0.98, 0.89, 0.95];
+  const TALL = [1, 0.94, 0.98, 0.92, 0.96];
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const boxes = new Map();
   let selected = games[0];
   let leaving = false;
 
@@ -58,7 +60,8 @@
     for (const [name, value] of Object.entries(g.details || {})) {
       facts.append(el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value })));
     }
-    const play = el("a", { className: "play", href: url(g), textContent: `Play ${g.title}` });
+    const play = el("a", { className: "play", href: url(g) }, "Play", el("span", { textContent: ` ${g.title}` }));
+    play.setAttribute("aria-label", `Play ${g.title}`);
     play.addEventListener("click", e => borrow(e, g));
     card.replaceChildren(
       el("div", { className: "call", textContent: g.call }),
@@ -73,7 +76,8 @@
   function borrow(e, g) {
     if (leaving) return e.preventDefault();
     card.querySelector(".slip").replaceWith(slip(lend(g), true));
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || calm.matches) return;
+    const stampHidden = !card.querySelector(".slip").offsetParent;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || calm.matches || stampHidden) return;
     // Hold the page just long enough for the stamp to land.
     e.preventDefault();
     leaving = true;
@@ -87,37 +91,81 @@
   }
   function select(g) {
     selected = g;
-    shelf.querySelectorAll(".box").forEach(b => label(b, games[b.dataset.i]));
+    boxes.forEach(label);
     renderCard();
   }
+  /* Boxes widen as they open, so wait for that before bringing one fully into view. */
+  function reveal(g, block = "nearest") {
+    setTimeout(() => {
+      if (g === selected) boxes.get(g).scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block, inline: "center" });
+    }, calm.matches ? 0 : 620);
+  }
 
-  games.forEach((g, i) => {
-    const cover = el("span", { className: "face cover" },
-      g.cover ? el("img", { src: url(g) + g.cover, alt: "" }) : el("span", { textContent: g.title }));
+  function makeCover(g) {
+    const cover = el("span", { className: "face cover" });
+    if (g.cover) cover.append(el("img", { src: url(g) + g.cover, alt: "" }));
+    else {
+      if (g.art) cover.innerHTML = `<svg viewBox="0 0 200 280" aria-hidden="true">${g.art}</svg>`;
+      cover.append(el("b", { textContent: g.title }));
+    }
+    return cover;
+  }
+  function makeBox(g, i) {
     const spine = el("span", { className: "face spine" },
       el("b", { textContent: g.title }), el("small", { textContent: g.call }));
-    const box = el("button", { className: "box", type: "button" }, el("span", { className: "solid" }, spine, cover));
-    box.dataset.i = i;
+    const box = el("button", { className: "box", type: "button" }, el("span", { className: "solid" }, spine, makeCover(g)));
     box.style.setProperty("--c", g.color);
     box.style.setProperty("--on", g.ink);
     box.style.setProperty("--tall", TALL[i % TALL.length]);
+    box.style.setProperty("--len", Math.max(9, g.title.length));
+    boxes.set(g, box);
     label(box, g);
     box.addEventListener("click", () => {
-      if (g !== selected) select(g);
+      if (g !== selected) { select(g); reveal(g); }
       else card.querySelector(".play").click();
     });
-    shelf.append(box);
-  });
-
-  // Empty places show where the next games will go, and disappear as the shelf fills.
-  for (let i = games.length; i < PLACES; i++) {
-    const gap = el("div", { className: "gap" }, el("span", { textContent: "Reserved" }));
-    gap.setAttribute("aria-hidden", "true");
-    gap.style.setProperty("--tall", TALL[i % TALL.length]);
-    gap.style.setProperty("--w", [52, 64, 46, 58][i % 4] + "px");
-    shelf.append(gap);
+    return box;
   }
 
+  const units = (window.SECTIONS || []).map(section => {
+    const mine = games.filter(g => g.section === section.id);
+    const heading = el("h2", { className: "label", id: `s-${section.id}`, textContent: section.name });
+    const shelf = el("div", { className: "shelf" }, ...mine.map(makeBox));
+    const node = el("section", { className: "unit" }, shelf, el("div", { className: "board" }, heading));
+    node.setAttribute("aria-labelledby", heading.id);
+    shelves.append(node);
+    return { node, section, mine };
+  });
+
+  const visible = () => games.filter(g => !boxes.get(g).hidden);
+  function filter() {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const { node, section, mine } of units) {
+      let any = false;
+      for (const g of mine) {
+        const text = `${g.title} ${g.blurb} ${section.name}`.toLowerCase();
+        const hit = words.every(w => text.includes(w));
+        boxes.get(g).hidden = !hit;
+        any = any || hit;
+      }
+      node.hidden = !any;
+    }
+    const left = visible();
+    if (!words.length) found.textContent = `${games.length} games`;
+    else if (left.length) found.textContent = `${left.length} of ${games.length} games`;
+    else found.textContent = "Nothing here by that name. Try another word.";
+    if (left.length && !left.includes(selected)) select(left[0]);
+  }
+  find.addEventListener("input", filter);
+  document.getElementById("surprise").addEventListener("click", () => {
+    const choices = visible().filter(g => g !== selected);
+    if (!choices.length) return;
+    const g = choices[Math.floor(Math.random() * choices.length)];
+    select(g);
+    reveal(g, "center");
+  });
+
+  filter();
   renderCard();
   addEventListener("pageshow", e => { if (e.persisted) { leaving = false; renderCard(); } });
 })();
