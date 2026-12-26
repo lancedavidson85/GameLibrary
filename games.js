@@ -44,6 +44,19 @@ window.SECTIONS = [
         bar(18, 206, 26, 26, "#1d5fa8", 5) + dot(31, 196, 12, "#dfe9f2") + bar(38, 206, 24, 9, "#2b1608", 4)
     },
     {
+      slug: "neon-knockout", title: "Neon Knockout", section: "arcade", call: "794.8 KNO",
+      blurb: "Four rooftop fighters, best of three rounds. Fireballs, rising spins and screen-shaking supers.",
+      details: { Players: "1, or 2 on one keyboard or with gamepads", Controls: "Keyboard, gamepad or touch" },
+      color: "#8f1d2c", ink: "#ffe9c7",
+      art: dot(168, 112, 13, "#ffe9c7") + shape("M0 262V214h16v-18h18v30h14v-42h20v40h12v-24h18v34h24v-52h16v40h14v-28h20v36h10v-20h18v62Z", "#5c1020") +
+        bar(0, 260, 200, 20, "#2a0810") + line("M0 260H200", "#ff4fa3", 3) +
+        line("M58 206L44 234L36 260", "#ff5a4e", 9) + line("M58 206L96 196L126 184", "#ff5a4e", 9) + line("M64 162L58 206", "#ff5a4e", 14) +
+        line("M62 170L46 190", "#ff5a4e", 7) + line("M62 170L84 180", "#ff5a4e", 7) + dot(64, 150, 11, "#ffe9c7") +
+        line("M150 204L136 232L130 260", "#7df9ff", 9) + line("M150 204L166 234L172 260", "#7df9ff", 9) + line("M144 158L150 204", "#7df9ff", 14) +
+        line("M146 168L160 188", "#7df9ff", 7) + line("M144 166L122 170L106 166", "#7df9ff", 7) + dot(146, 146, 11, "#ffe9c7") +
+        star(114, 176, 22, "#ffd23f") + dot(114, 176, 6, "#fff")
+    },
+    {
       slug: "neon-rally", title: "Neon Rally", section: "arcade", call: "794.8 RAL",
       blurb: "Fast, glowing table tennis. Out-aim your rival and be first to seven.",
       details: { Players: "1, or 2 on one device", Controls: "Drag, or keyboard" },
