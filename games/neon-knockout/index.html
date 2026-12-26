@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Neon Knockout: a rooftop fighting game. Pick one of four fighters and battle the computer or a friend, best of three rounds.">
+  <meta name="theme-color" content="#12071c">
+  <title>Neon Knockout · GameLibrary</title>
+  <link rel="icon" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <a class="back" href="../../" aria-label="Back to GameLibrary" title="Back to GameLibrary">📚</a>
+      <h1>Neon Knockout</h1>
+      <div class="tools">
+        <button id="soundBtn" type="button" aria-label="Sound on" title="Sound">🔊</button>
+        <button id="pauseBtn" type="button" aria-label="Pause" title="Pause (Esc)">❚❚</button>
+      </div>
+    </header>
+
+    <div class="stage" id="stage">
+      <canvas id="game" width="960" height="540" aria-label="Fight arena" tabindex="0"></canvas>
+
+      <section class="overlay menu" id="menu" aria-labelledby="menuTitle">
+        <div class="panel">
+          <p class="kicker">Rooftop fighting under the neon</p>
+          <h2 id="menuTitle" class="logo"><span>NEON</span> KNOCKOUT</h2>
+
+          <div class="row">
+            <div class="seg" role="radiogroup" aria-label="Mode" id="modeSeg">
+              <button type="button" data-mode="solo" role="radio">Solo vs CPU</button>
+              <button type="button" data-mode="duo" role="radio">Two players</button>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Difficulty" id="diffSeg">
+              <button type="button" data-diff="easy" role="radio">Easy</button>
+              <button type="button" data-diff="normal" role="radio">Normal</button>
+              <button type="button" data-diff="hard" role="radio">Hard</button>
+            </div>
+          </div>
+
+          <div class="pick">
+            <div class="side">
+              <h3>Player 1</h3>
+              <div class="cards" data-side="p1" role="radiogroup" aria-label="Player 1 fighter"></div>
+              <p class="about" id="p1About"></p>
+            </div>
+            <div class="vs">VS</div>
+            <div class="side">
+              <h3 id="p2Label">Computer</h3>
+              <div class="cards" data-side="p2" role="radiogroup" aria-label="Player 2 fighter"></div>
+              <p class="about" id="p2About"></p>
+            </div>
+          </div>
+
+          <button class="go" id="fightBtn" type="button">Fight!</button>
+          <p class="record" id="record"></p>
+
+          <details class="help">
+            <summary>Controls and moves</summary>
+            <div class="helpgrid">
+              <div>
+                <h4>Player 1</h4>
+                <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>F</kbd> punch · <kbd>G</kbd> kick · <kbd>H</kbd> special · <kbd>R</kbd> super</p>
+                <p class="solo-only">Solo also works with the arrow keys and <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>I</kbd>.</p>
+              </div>
+              <div>
+                <h4>Player 2</h4>
+                <p>Arrow keys move · <kbd>,</kbd> punch · <kbd>.</kbd> kick · <kbd>/</kbd> special · <kbd>;</kbd> super</p>
+                <p>Or numpad <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>0</kbd>.</p>
+              </div>
+              <div>
+                <h4>Fighting</h4>
+                <p>Hold <b>back</b> to block. Low sweeps and ground waves need a <b>crouching</b> block; jumping attacks need a <b>standing</b> one.</p>
+                <p>Special: the button, or <b>↓ ↘ →</b> + punch. Super: the button, or punch + kick together when the meter is full.</p>
+              </div>
+              <div>
+                <h4>Gamepads and touch</h4>
+                <p>Pad: X punch · A kick · B special · Y or RB super · Start pauses.</p>
+                <p>On touch screens, use the stick and the four buttons.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="overlay" id="pause" hidden aria-labelledby="pauseTitle">
+        <div class="panel small">
+          <h2 id="pauseTitle" class="logo">PAUSED</h2>
+          <button class="go" id="resumeBtn" type="button">Resume</button>
+          <button class="ghost" id="restartBtn" type="button">Restart match</button>
+          <button class="ghost" id="quitBtn" type="button">Change fighters</button>
+        </div>
+      </section>
+
+      <section class="overlay" id="results" hidden aria-labelledby="resultTitle">
+        <div class="panel small">
+          <p class="kicker" id="resultKicker">Match over</p>
+          <h2 id="resultTitle" class="logo">WINNER</h2>
+          <p class="about" id="resultText"></p>
+          <button class="go" id="rematchBtn" type="button">Rematch</button>
+          <button class="ghost" id="changeBtn" type="button">Change fighters</button>
+          <a class="ghost" href="../../">Back to the library</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="pad" id="pad" aria-hidden="true">
+      <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+      <div class="buttons">
+        <button type="button" data-btn="p">Punch</button>
+        <button type="button" data-btn="k">Kick</button>
+        <button type="button" data-btn="sp">Special</button>
+        <button type="button" data-btn="su">Super</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="fighters.js"></script>
+  <script src="engine.js"></script>
+  <script src="render.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
