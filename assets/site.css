@@ -67,9 +67,10 @@ h1 { font: 700 clamp(42px, 6.2vw, 88px)/.94 var(--display); letter-spacing: -.03
 .box[aria-pressed="true"] { width: calc(var(--box-w) * .93 + var(--spine) * .38 + 14px); }
 /* The spine faces out; the cover is hinged on its right edge, so turning the box brings it round. */
 .solid { position: absolute; inset: 0; width: var(--spine); transform-style: preserve-3d; transform-origin: 0 50%; transition: transform .6s cubic-bezier(.3, .8, .3, 1); }
-.box:hover .solid { transform: translateY(-10px); }
+.box:is(:hover, :focus-visible) { width: calc(var(--box-w) * .93 + var(--spine) * .38 + 14px); }
+.box:is(:hover, :focus-visible) .solid { transform: rotateY(-68deg) translateY(-10px); }
 .box[aria-pressed="true"] .solid { transform: rotateY(-68deg); }
-.box[aria-pressed="true"]:hover .solid { transform: rotateY(-76deg); }
+.box[aria-pressed="true"]:is(:hover, :focus-visible) .solid { transform: rotateY(-76deg) translateY(-10px); }
 .face { position: absolute; top: 0; height: 100%; overflow: hidden; background: var(--c); color: var(--on); backface-visibility: hidden; }
 .spine { left: 0; width: var(--spine); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 0 10px; }
 .spine b { writing-mode: vertical-rl; font: 700 21px/1 var(--display); font-size: min(21px, calc((var(--box-h) * var(--tall) - 66px) / var(--len) * 1.9)); white-space: nowrap; }
