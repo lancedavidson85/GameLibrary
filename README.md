@@ -28,7 +28,7 @@ The box, card and date stamps are created from that entry. The first game listed
 
 29 of the games share one engine in [`assets/arcade/`](assets/arcade/), which handles player profiles, settings and scores. Each page picks its game with `<body data-game="ID">`; the rest of the games are self-contained pages.
 
-The 3D arcade games and Forest Run load three.js from cdnjs, so they need an internet connection.
+The 3D arcade games and Forest Run load three.js from cdnjs, so they need an internet connection. Isla's Farm carries its own copy in `games/islas-farm/vendor/`.
 
 ## Run it locally
 

@@ -127,9 +127,10 @@ footer { background: var(--steel-dark); color: #d3e9df; font-size: 15px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; padding-block: 24px; }
 
 /* Wide enough for the two half-length sections to share a shelf. */
-@media (min-width: 1240px) {
-  .unit:nth-child(n+3) { flex: 1 1 40%; transition: flex-grow .6s cubic-bezier(.3, .8, .3, 1); }
-  .unit:nth-child(n+3):has([aria-pressed="true"]) { flex-grow: 4; }
+@media (min-width: 1300px) {
+  /* Each section keeps room for all its spines (--n of them); the open one takes the space left over. */
+  .unit:nth-child(n+3) { flex: 1 1 max(34%, calc(var(--n) * (var(--spine) + 6px) + 10px)); transition: flex-grow .6s cubic-bezier(.3, .8, .3, 1); }
+  .unit:nth-child(n+3):has([aria-pressed="true"]) { flex-grow: 40; }
 }
 @media (max-width: 960px) {
   /* Keeps opened and focused boxes clear of the fixed card. */

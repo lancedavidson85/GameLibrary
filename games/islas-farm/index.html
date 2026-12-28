@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Isla's Farm: help Isla look after the animals on her family's 3D farm.">
+  <meta name="theme-color" content="#86cf5c">
+  <title>Isla's Farm · GameLibrary</title>
+  <link rel="icon" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Isla's farm" tabindex="0"></canvas>
+
+  <div class="hud" id="hud" hidden>
+    <a class="round" href="../../" aria-label="Back to GameLibrary" title="Back to GameLibrary">📚</a>
+    <button class="round" id="pauseBtn" type="button" aria-label="Pause" title="Pause (P)">❚❚</button>
+    <canvas class="map" id="map" width="176" height="176" aria-label="Map of the farm"></canvas>
+    <p class="place" id="place" aria-live="polite"></p>
+    <button class="prompt" id="prompt" type="button" hidden></button>
+  </div>
+
+  <div class="touch" id="touch" hidden>
+    <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+    <button class="act" id="useBtn" type="button">Use</button>
+    <button class="run" id="runBtn" type="button" aria-pressed="false">Run</button>
+  </div>
+
+  <section class="sheet" id="start" aria-labelledby="startTitle">
+    <div class="card">
+      <h1 id="startTitle">Isla's Farm</h1>
+      <p>Isla looks after every animal on her family's farm. Have a good look round before they arrive!</p>
+      <dl class="keys">
+        <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd></div>
+        <div><dt>Look</dt><dd>Mouse</dd></div>
+        <div><dt>Run</dt><dd>Hold <kbd>Shift</kbd></dd></div>
+        <div><dt>Do things</dt><dd><kbd>E</kbd></dd></div>
+      </dl>
+      <p class="touch-help">On a tablet, slide your left thumb to walk and your right thumb to look.</p>
+      <button class="go" id="playBtn" type="button" disabled>Loading</button>
+      <p class="note">Still being built: this is stage 1 of 4.</p>
+    </div>
+  </section>
+
+  <section class="sheet" id="paused" hidden aria-labelledby="pausedTitle">
+    <div class="card">
+      <h2 id="pausedTitle">Paused</h2>
+      <button class="go" id="resumeBtn" type="button">Keep playing</button>
+      <a class="plain" href="../../">Back to the library</a>
+    </div>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
