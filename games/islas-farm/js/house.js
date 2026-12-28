@@ -1,5 +1,5 @@
 /* Inside the farmhouse: Isla's kitchen and bedroom, seen like a dollhouse with the front wall taken away. */
-import { THREE, Builder, clamp } from "./kit.js";
+import { THREE, Builder, clamp, unseason } from "./kit.js";
 import { Solids } from "./solids.js";
 
 const WOOD = "#a9744a", WOOD_DARK = "#7f5434", WHITE = "#fffaf0", WALL = "#ffe6b8", TEAL = "#3f9a8a";
@@ -158,6 +158,7 @@ export class House {
     scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
 
     this.cam = { x: 0 };
+    unseason(scene);
   }
 
   /* hooks: { eat(meal), sleep(), leave(), pat(), mealReady(), bedLabel() } */
@@ -187,11 +188,14 @@ export class House {
   }
 
   /* A fixed camera that looks into the room, drifting sideways after Isla on narrow screens. */
-  view(camera, isla, dt) {
-    const narrow = camera.aspect < 1, width = narrow ? 9.5 : 13.5, half = Math.tan(camera.fov * Math.PI / 360);
-    const dist = clamp(width / (2 * half * camera.aspect), 10, 24), want = narrow ? clamp(isla.x * .6, -3.5, 3.5) : clamp(isla.x * .18, -1, 1);
-    this.cam.x += (want - this.cam.x) * (1 - Math.exp(-dt * 4));
-    camera.position.set(this.cam.x, 1.2 + dist * .5, .2 + dist * .87);
-    camera.lookAt(this.cam.x, 1.1, .2);
-  }
+  view(camera, isla, dt) { roomView(camera, isla, dt, this.cam, 13.5, 3.5); }
+}
+
+/* A fixed camera that looks into a room, drifting sideways after Isla on narrow screens. */
+export function roomView(camera, isla, dt, cam, room = 13.5, slide = 3.5) {
+  const narrow = camera.aspect < 1, width = narrow ? Math.min(9.5, room) : room, half = Math.tan(camera.fov * Math.PI / 360);
+  const dist = clamp(width / (2 * half * camera.aspect), 10, 24), want = narrow ? clamp(isla.x * .6, -slide, slide) : clamp(isla.x * .18, -1, 1);
+  cam.x += (want - cam.x) * (1 - Math.exp(-dt * 4));
+  camera.position.set(cam.x, 1.2 + dist * .5, .2 + dist * .87);
+  camera.lookAt(cam.x, 1.1, .2);
 }

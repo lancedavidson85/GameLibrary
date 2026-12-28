@@ -5,14 +5,14 @@ import { gate, sign } from "./fences.js";
 
 const WOOD = "#a9744a", WOOD_DARK = "#7f5434", WHITE = "#fffaf0", HAY = "#f0cd62";
 
-function roof(b, color, w, d, h, rise, over = .5) {
+export function roof(b, color, w, d, h, rise, over = .5) {
   const tilt = Math.atan2(rise, w / 2), len = Math.hypot(w / 2, rise) + over, mid = len / 2 - .05;
   for (const s of [-1, 1]) {
     b.round(color, len, .26, d + over * 2, s * Math.cos(tilt) * mid, h + rise + .12 - Math.sin(tilt) * mid, 0, .1, { rz: -s * tilt });
   }
 }
 
-function pane(b, x, y, z, w = 1, h = 1, turn = 0) {
+export function pane(b, x, y, z, w = 1, h = 1, turn = 0) {
   const o = { ry: turn };
   b.round(WHITE, w + .24, h + .24, .12, x, y, z, .05, o).round("#8fd8f5", w, h, .16, x, y, z, .04, o);
   b.box(WHITE, .07, h, .19, x, y, z, o).box(WHITE, w, .07, .19, x, y, z, o);
@@ -55,7 +55,7 @@ export function home(scene, world, h) {
   low.round(WOOD_DARK, w * .55, .45, .7, 0, .32, -d / 2 + .75, .08).round(HAY, w * .5, .2, .5, 0, .56, -d / 2 + .75, .09);
   solid(0, -d / 2 + .6, w * .55, 1);
   const upper = top.mesh(), inside = area(0, 0, w, d);
-  scene.add(low.grounded().mesh(), upper);
+  scene.add(low.mesh(), upper);
   world.solids.block(inside.x0, inside.x1, inside.z0, inside.z1, h.h + h.rise * .6);
 
   const [gx, gz] = spot(0, d / 2 + .25), [sx, sz] = spot(h.doors / 2 + 1.7, d / 2 + 1);

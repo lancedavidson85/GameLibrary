@@ -3,6 +3,65 @@ import * as THREE from "../vendor/three.module.min.js";
 
 export { THREE };
 export const PAINT = new THREE.MeshLambertMaterial({ vertexColors: true });
+/* Leaves and grass, which change colour with the seasons. */
+export const FOLIAGE = new THREE.MeshLambertMaterial({ vertexColors: true });
+/* Characters and indoor rooms never get snow on them. */
+export const PLAIN = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+/* ---------- Seasons on the GPU ----------
+   One set of numbers drives every outdoor material: snow lies on upward faces, autumn turns green leaves gold and red,
+   spring brightens them, and rain darkens everything a little. */
+export const SEASON = { snow: { value: 0 }, autumn: { value: 0 }, spring: { value: 0 }, wet: { value: 0 } };
+export function seasonal(material, kind = "paint") {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, { uSnow: SEASON.snow, uAutumn: SEASON.autumn, uSpring: SEASON.spring, uWet: SEASON.wet });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSeasonN;\nvarying vec3 vSeasonP;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 seasonP = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          seasonP = instanceMatrix * seasonP;
+        #endif
+        vSeasonP = (modelMatrix * seasonP).xyz;
+        vSeasonN = normalize(inverseTransformDirection(transformedNormal, viewMatrix));`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vSeasonN;
+        varying vec3 vSeasonP;
+        uniform float uSnow, uAutumn, uSpring, uWet;
+        float seasonHash(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float green = smoothstep(0.02, 0.12, c.g - max(c.r, c.b));
+          ${kind === "paint" ? "green = 0.0;" : ""}
+          float pick = seasonHash(vSeasonP.xz * ${kind === "ground" ? "0.18" : "0.55"});
+          vec3 fall = mix(vec3(0.85, 0.42, 0.12), mix(vec3(0.78, 0.2, 0.12), vec3(0.93, 0.72, 0.2), step(0.5, pick)), step(0.33, pick));
+          float lum = dot(c, vec3(0.3, 0.59, 0.11));
+          c = mix(c, fall * (0.55 + lum), green * uAutumn * ${kind === "ground" ? "0.55" : "0.85"});
+          c = mix(c, c * vec3(1.05, 1.12, 0.95) + 0.03, green * uSpring);
+          float up = smoothstep(0.35, 0.85, vSeasonN.y);
+          float drift = 0.75 + 0.25 * sin(vSeasonP.x * 0.7 + sin(vSeasonP.z * 0.5) * 2.0);
+          ${kind === "ground" ? "float trodden = smoothstep(0.0, 0.08, c.r - c.g) * 0.35; up -= trodden;" : ""}
+          c = mix(c, vec3(0.94, 0.96, 1.0), clamp(uSnow * up * drift * 1.15, 0.0, 1.0));
+          c *= 1.0 - uWet * 0.16 * up * (1.0 - uSnow);
+          diffuseColor.rgb = c;
+        }`);
+  };
+  material.customProgramCacheKey = () => "season-" + kind;
+  material.needsUpdate = true;
+  return material;
+}
+seasonal(PAINT, "paint");
+seasonal(FOLIAGE, "foliage");
+
+/* Swaps outdoor paint for plain paint, for anything that should never be snowed on. */
+export function unseason(root) {
+  root.traverse(o => { if (o.isMesh && (o.material === PAINT || o.material === FOLIAGE)) o.material = PLAIN; });
+  return root;
+}
 
 const cache = new Map();
 const cached = (key, make) => cache.get(key) || (cache.set(key, make()), cache.get(key));
@@ -59,24 +118,13 @@ export class Builder {
   }
   box(color, w, h, d, x, y, z, o) { return this.add(cached(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, o); }
   round(color, w, h, d, x, y, z, r = .12, o) { return this.add(cached(`r${w},${h},${d},${r}`, () => roundBox(w, h, d, r)), color, x, y, z, o); }
-  ball(color, r, x, y, z, o) { return this.add(cached("s", () => new THREE.SphereGeometry(1, 18, 13)), color, x, y, z, scaled(r, o)); }
+  ball(color, r, x, y, z, o) { return this.add(cached("s", () => new THREE.SphereGeometry(1, 14, 10)), color, x, y, z, scaled(r, o)); }
   blob(color, r, x, y, z, o) { return this.add(cached("i", () => new THREE.IcosahedronGeometry(1, 1)), color, x, y, z, scaled(r, o)); }
   rod(color, r1, r2, h, x, y, z, o, sides = 8) { return this.add(cached(`c${r1},${r2},${h},${sides}`, () => new THREE.CylinderGeometry(r1, r2, h, sides)), color, x, y, z, o); }
   cone(color, r, h, x, y, z, o, sides = 8) { return this.rod(color, 0, r, h, x, y, z, o, sides); }
   gable(color, w, h, d, x, y, z, o) { return this.add(cached(`g${w},${h},${d}`, () => gable(w, h, d)), color, x, y, z, o); }
 
-  /* Darken colours close to the ground, like soft shadow where walls and trunks meet the grass. */
-  grounded(depth = 1.1, dark = .68) { this.ao = { depth, dark }; return this; }
-
   geometry() {
-    if (this.ao) {
-      const { depth, dark } = this.ao;
-      for (let i = 0; i < this.c.length; i += 3) {
-        const y = this.p[i + 1], k = y >= depth ? 1 : dark + (1 - dark) * Math.sqrt(Math.max(0, y) / depth);
-        this.c[i] *= k; this.c[i + 1] *= k; this.c[i + 2] *= k;
-      }
-      this.ao = null;
-    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
@@ -84,8 +132,8 @@ export class Builder {
     g.setIndex(this.i);
     return g;
   }
-  mesh(cast = true, receive = true) {
-    const m = new THREE.Mesh(this.geometry(), PAINT);
+  mesh(cast = true, receive = true, material = PAINT) {
+    const m = new THREE.Mesh(this.geometry(), material);
     m.castShadow = cast; m.receiveShadow = receive;
     return m;
   }

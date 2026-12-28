@@ -1,7 +1,7 @@
 /* The animals: how they look, how they wander, how they come running when Isla brings their food,
    and how they go out in the morning and home to bed at dusk. */
-import { THREE, Builder, PAINT, angleDiff, seeded } from "./kit.js";
-import { FIELDS, POND } from "./layout.js";
+import { THREE, Builder, PLAIN, angleDiff, seeded, unseason, clamp } from "./kit.js";
+import { FIELDS, POND, TREES } from "./layout.js";
 import { foodFor, bubble } from "./food.js";
 import { DUSK } from "./clock.js";
 
@@ -18,7 +18,8 @@ function eyes(b, x, y, z, r = .045, white = false) {
 /* Each model faces +z. head is built around its pivot, which nods it down to eat. legs hang from their hips. */
 const MODELS = {
   horse: {
-    body: (b, L) => b.round(L.coat, .78, .78, 1.85, 0, 1.38, 0, .3).rod(L.mane, .07, .16, .95, 0, 1.05, -1.0, { rx: .45 }, 7),
+    body: (b, L) => b.round(L.coat, .78, .78, 1.85, 0, 1.38, 0, .3).ball(L.coat, .42, 0, 1.4, .55, { sz: 1.1 }).ball(L.coat, .4, 0, 1.42, -.55),
+    tail: [[0, 1.5, -.9], (b, L) => { b.rod(L.mane, .07, .16, .95, 0, -.42, -.2, { rx: .45 }, 7); for (let i = 0; i < 3; i++) b.blob(L.mane, .1, 0, -.2 - i * .25, -.12 - i * .1); }],
     neck: [0, 1.55, .72],
     head: (b, L) => {
       b.round(L.coat, .42, .95, .5, 0, .42, .22, .18, { rx: .55 }).round(L.coat, .4, .4, .85, 0, .85, .72, .16, { rx: .5 });
@@ -35,8 +36,9 @@ const MODELS = {
     body: (b, L) => {
       b.round(L.coat, 1, .9, 1.95, 0, 1.2, 0, .28);
       if (L.patch) for (const [x, y, z, o] of [[-.46, 1.3, .3, { sx: .3 }], [.47, 1.12, -.45, { sx: .3, sz: 1.4 }], [.15, 1.63, -.2, { sy: .3, sx: 1.4 }], [-.47, 1.05, -.6, { sx: .3 }]]) b.blob(L.patch, .32, x, y, z, o);
-      b.ball(PINK, .2, 0, .74, -.5).rod(L.coat, .035, .04, .85, 0, 1.15, -1.02, { rx: .15 }, 5).blob(L.patch || "#6d4a3a", .1, 0, .7, -1.08);
+      b.ball(PINK, .2, 0, .74, -.5);
     },
+    tail: [[0, 1.55, -1], (b, L) => b.rod(L.coat, .035, .04, .85, 0, -.42, -.03, { rx: .15 }, 5).blob(L.patch || "#6d4a3a", .1, 0, -.85, -.08)],
     neck: [0, 1.45, .95],
     head: (b, L) => {
       b.round(L.coat, .56, .56, .62, 0, 0, .28, .2).round(PINK, .5, .3, .28, 0, -.17, .58, .12).ball(EYE, .04, -.1, -.15, .72).ball(EYE, .04, .1, -.15, .72);
@@ -51,8 +53,8 @@ const MODELS = {
     body: (b, L) => {
       b.blob(L.wool, .55, 0, .85, 0, { sx: .95, sy: .8, sz: 1.2 });
       for (const [x, y, z] of [[.3, 1.05, .3], [-.3, 1.05, .3], [.3, 1.05, -.3], [-.3, 1.05, -.3], [0, 1.16, 0], [0, .95, -.6], [.38, .82, 0], [-.38, .82, 0]]) b.blob(L.wool, .3, x, y, z);
-      b.blob(L.wool, .14, 0, .88, -.74);
     },
+    tail: [[0, .9, -.72], (b, L) => b.blob(L.wool, .14, 0, -.04, -.04)],
     neck: [0, .95, .62],
     head: (b, L) => {
       b.round(L.face, .3, .36, .42, 0, -.02, .18, .13, { rx: .3 }).blob(L.wool, .19, 0, .17, .06).ball(PINK, .04, 0, -.12, .4);
@@ -66,8 +68,8 @@ const MODELS = {
     body: (b, L) => {
       b.round(L.skin, .78, .72, 1.25, 0, .7, 0, .33);
       if (L.spot) for (const [x, y, z] of [[.36, .78, .2], [-.33, .66, -.3], [.1, 1.04, -.25]]) b.blob(L.spot, .2, x, y, z, { sx: x ? .35 : 1, sy: x ? 1 : .3 });
-      b.add(new THREE.TorusGeometry(.08, .025, 5, 10, 5), L.skin, 0, .88, -.66, { ry: Math.PI / 2 });
     },
+    tail: [[0, .88, -.66], (b, L) => b.add(new THREE.TorusGeometry(.08, .025, 5, 10, 5), L.skin, 0, 0, -.02, { ry: Math.PI / 2 })],
     neck: [0, .75, .55],
     head: (b, L) => {
       b.round(L.skin, .6, .52, .45, 0, 0, .15, .2).rod(L.snout, .15, .15, .14, 0, -.06, .42, { rx: Math.PI / 2 }, 10);
@@ -145,8 +147,18 @@ export const ANIMALS = [
   ["duck", "Puddle", { coat: "#fbfaf5" }],
   ["duck", "Waddles", { coat: "#fbfaf5" }],
   ["duck", "Dot", MALLARD],
-  ["duck", "Splash", MALLARD]
+  ["duck", "Splash", MALLARD],
+  /* The young ones stay close to their mums. */
+  ["horse", "Pebbles", { coat: "#e0b36a", mane: "#fff3d6", nose: "#c99a58", mum: "Biscuit" }],
+  ["cow", "Bramble", { coat: "#c98d55", mum: "Clover" }],
+  ["sheep", "Skippy", { wool: "#fffdf6", face: "#3b3030", mum: "Woolly" }],
+  ["sheep", "Hops", { wool: "#fffdf6", face: "#f1d9c4", mum: "Cotton" }],
+  ["pig", "Wiggles", { skin: "#f6b5c0", snout: "#ee8a9c", mum: "Rosie" }],
+  ["chicken", "Peep", { coat: "#ffe27a", mum: "Henrietta" }],
+  ["chicken", "Cheep", { coat: "#ffe9a0", mum: "Henrietta" }],
+  ["duck", "Paddle", { coat: "#ffe27a", mum: "Puddle" }]
 ];
+const YOUNG = .55;
 
 /* Ducks keep to the pond and its banks. */
 const SWIM = { rx: POND.rx - 1.2, rz: POND.rz - 1.2 }, BANK = { rx: POND.rx + 3.4, rz: POND.rz + 3.2 };
@@ -154,16 +166,29 @@ const inPond = (x, z, e) => ((x - POND.x) / e.rx) ** 2 + ((z - POND.z) / e.rz) *
 const inside = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 
 class Animal {
-  constructor(kind, name, look, x, z, rand, model = null) {
-    const K = KINDS[kind], M = MODELS[kind];
-    Object.assign(this, { kind, name, K, x, z, rand, turn: rand() * 6.3, speed: 0, phase: rand() * 6, time: rand() * 9, hungry: true, heart: 0, state: "idle", wait: rand() * 3, nod: 0 });
+  constructor(kind, name, look, x, z, rand) {
+    const M = MODELS[kind], young = !!look.mum, base = KINDS[kind];
+    /* Young animals are smaller and quicker on their feet. */
+    const K = young ? { ...base, r: base.r * .6, high: base.high * YOUNG + .25, walk: base.walk * 1.15, come: base.come * 1.1, step: base.step * 1.5 } : base;
+    this.young = young;
+    this.mumName = look.mum;
+    this.s = young ? YOUNG : 1;
+    Object.assign(this, { thirst: rand() * .8, look: 0, kind, name, K, x, z, rand, turn: rand() * 6.3, speed: 0, phase: rand() * 6, time: rand() * 9, hungry: true, heart: 0, state: "idle", wait: rand() * 3, nod: 0 });
     /* where is "home" or "out". path is a list of spots to walk through, such as in through the door. */
     Object.assign(this, { where: "home", path: null, going: null, asleep: false, follow: false, sleepy: false, leave: 0, rest: 0 });
     this.food = foodFor(kind);
     this.root = new THREE.Group();
     const body = new Builder();
     M.body(body, look);
-    if (body.p.length) this.root.add(body.mesh());
+    if (body.p.length) { this.bodyMesh = body.mesh(); this.root.add(this.bodyMesh); }
+    if (M.tail) {
+      const t = new Builder();
+      M.tail[1](t, look);
+      this.tail = new THREE.Group();
+      this.tail.position.set(...M.tail[0]);
+      this.tail.add(t.mesh());
+      this.root.add(this.tail);
+    }
     const head = new Builder();
     M.head(head, look);
     this.head = new THREE.Group();
@@ -172,7 +197,7 @@ class Animal {
     this.root.add(this.head);
     const legShape = (M.leg(new Builder(), look) || new Builder()).geometry();
     this.legs = M.hips.map(([hx, hy, hz]) => {
-      const pivot = new THREE.Group(), leg = new THREE.Mesh(legShape, PAINT);
+      const pivot = new THREE.Group(), leg = new THREE.Mesh(legShape, PLAIN);
       pivot.position.set(hx, hy, hz);
       leg.receiveShadow = true;
       pivot.add(leg);
@@ -180,41 +205,28 @@ class Animal {
       return pivot;
     });
     /* How far the body sinks when lying down to sleep. */
-    this.rest = K.peck ? .1 : M.hips[0][1] * .62;
+    this.rest = (K.peck ? .1 : M.hips[0][1] * .62) * this.s;
     this.sprite = new THREE.Sprite(bubble(this.food.id));
-    const size = kind === "chicken" || kind === "duck" ? .62 : .85;
+    const size = (kind === "chicken" || kind === "duck" ? .62 : .85) * (young ? .8 : 1) / this.s;
     this.sprite.scale.set(size, size, 1);
     this.root.add(this.sprite);
-    if (model) {
-      /* A glTF model replaces the built-in body, head and legs, which stay hidden. */
-      const { object, rig } = model.create();
-      for (const part of this.root.children) if (part !== this.sprite) part.visible = false;
-      this.root.add(object);
-      this.rig = rig; this.walkSpeed = model.cfg.walkSpeed || K.walk;
-      if (model.cfg.bubble) K.high = model.cfg.bubble;
-    }
-  }
-
-  /* With a glTF model, choose the clip that fits what the animal is doing. */
-  animate(dt, swim, sleep, munch) {
-    const r = this.rig, K = this.K;
-    if (sleep) r.play("sleep", 1, .6);
-    else if (munch) r.play("eat");
-    else if (this.state === "happy") r.play("happy");
-    else if (swim && this.speed > .1) r.play("swim", Math.max(.5, this.speed / this.walkSpeed));
-    else if (this.speed > K.walk * 1.4 && r.has("run")) r.play("run", this.speed / K.come);
-    else if (this.speed > .1) r.play("walk", Math.min(2.5, Math.max(.4, this.speed / this.walkSpeed)));
-    else r.play(swim && r.has("swim") ? "swim" : "idle", swim ? .4 : 1);
-    r.update(dt);
+    this.root.scale.setScalar(this.s);
+    unseason(this.root);
   }
 
   get swimming() { return this.kind === "duck" && inPond(this.x, this.z, SWIM); }
 
   /* A spot to wander to, away from walls and buildings. */
   pick(herd) {
+    const weather = herd.world.weather;
     for (let tries = 0; tries < 10; tries++) {
       let x, z;
-      if (this.where === "home") {
+      const mum = this.mum, near = mum && mum.where === this.where && !mum.path;
+      if (near) {
+        /* Stay close to mum. */
+        const a = this.rand() * Math.PI * 2, r = 1 + this.rand() * 1.6 + mum.K.r;
+        ({ x, z } = herd.clampIn(this, mum.x + Math.cos(a) * r, mum.z + Math.sin(a) * r));
+      } else if (this.where === "home") {
         const f = herd.range(this);
         x = f.x0 + this.rand() * (f.x1 - f.x0);
         z = f.z0 + this.rand() * (f.z1 - f.z0);
@@ -226,14 +238,26 @@ class Animal {
         const a = this.rand() * Math.PI * 2, wet = this.rand() < .65, k = wet ? Math.sqrt(this.rand()) * .9 : 1.05 + this.rand() * .25;
         x = POND.x + Math.cos(a) * (wet ? SWIM.rx : POND.rx) * k;
         z = POND.z + Math.sin(a) * (wet ? SWIM.rz : POND.rz) * k;
+      } else if (weather?.shelter && tries < 6) {
+        /* In rain or snow, huddle under a tree or by the home's door. */
+        const spot = herd.shelter(this);
+        ({ x, z } = herd.clampIn(this, spot.x + (this.rand() - .5) * 4, spot.z + (this.rand() - .5) * 4));
+      } else if (this.thirst > 1 && tries < 3 && herd.trough(this)) {
+        const t = herd.trough(this);
+        if (herd.free(this, t.x, t.z)) return t;
+        continue;
       } else {
         const f = herd.range(this);
         x = f.x0 + this.rand() * (f.x1 - f.x0);
         z = f.z0 + this.rand() * (f.z1 - f.z0);
-        /* Stay near the last spot most of the time, so grazing looks unhurried. */
+        /* Stay near the last spot most of the time, so grazing looks unhurried. Herd animals drift back towards the others. */
         if (this.rand() < .7) {
           x = this.x + (x - this.x) * .35;
           z = this.z + (z - this.z) * .35;
+        }
+        if ((this.K.flock || this.kind === "cow") && this.rand() < .55) {
+          const c = herd.centre(this);
+          if (c) { x += (c.x - x) * .6; z += (c.z - z) * .6; }
         }
       }
       if (herd.free(this, x, z)) return { x, z };
@@ -249,6 +273,9 @@ class Animal {
     const wanted = this.hungry && herd.carry() === this.food.id && toIsla < 22 && !this.path && !this.asleep;
     this.sleepy = this.where === "out" && clock.sleepy;
     let goal = null, pace = K.walk;
+    this.thirst += dt * (herd.clock.t > .1 && herd.clock.t < .6 ? .012 : .004);
+    const tractor = herd.world.tractor, scary = tractor && tractor.driving && Math.abs(tractor.speed) > 1.2 && this.where === "out" && !this.follow && !this.path
+      ? Math.hypot(tractor.x - this.x, tractor.z - this.z) : Infinity;
 
     if (this.path) {
       /* Walking in or out through the door, one spot at a time. */
@@ -265,6 +292,13 @@ class Animal {
       }
     } else if (this.asleep) {
       this.state = "idle";
+    } else if (scary < 8) {
+      /* Trot away from a moving tractor. */
+      const d = scary || 1;
+      goal = herd.clampIn(this, this.x + (this.x - tractor.x) / d * 6, this.z + (this.z - tractor.z) / d * 6);
+      Object.assign(this, { state: "walk", target: goal, stuck: 0, best: Infinity });
+      pace = K.come * 1.2;
+      if (!this.scared) { this.scared = true; herd.startled(this); }
     } else if (this.where === "home" && !clock.dusk && this.home.gate.open && (this.leave -= dt) <= 0 && this.state !== "eat" && !wanted) {
       herd.goOut(this);
       goal = this.path[0];
@@ -291,15 +325,16 @@ class Animal {
     } else if (this.state === "come") {
       this.state = "idle";
       this.wait = 1;
+    } else if (this.state === "drink" || this.state === "play" || this.state === "rest") {
+      this.wait -= dt;
+      if (this.state === "rest" && (herd.world.weather?.shelter || clock.sleepy)) this.wait = 0;
+      if (this.wait <= 0) { this.state = "idle"; this.wait = .5 + this.rand() * 2; }
     } else if (this.state === "idle") {
       this.wait -= dt;
-      if (this.wait <= 0) {
-        this.target = this.pick(herd);
-        this.state = "walk";
-        this.stuck = 0;
-        this.best = Infinity;
-      }
+      if (this.mum && Math.hypot(this.mum.x - this.x, this.mum.z - this.z) > 4.5) this.wait = Math.min(this.wait, .2);
+      if (this.wait <= 0) this.choose(herd, isla, toIsla);
     }
+    if (scary >= 8) this.scared = false;
     if (this.state === "walk" && !this.path && !this.target) { this.state = "idle"; this.wait = 1; }
     if (this.state === "walk" && !this.path) {
       goal = this.target;
@@ -308,8 +343,10 @@ class Animal {
       if (d < this.best - .3) { this.best = d; this.stuck = 0; }
       if (d < .4 || this.stuck > 2.5) {
         this.state = "idle";
-        this.wait = 2 + this.rand() * 6;
+        this.wait = (this.young ? 1 : 2) + this.rand() * (this.young ? 3 : 6);
         this.grazing = this.rand() < .75;
+        if (goal.drink && d < 1.2) Object.assign(this, { state: "drink", wait: 3.5 + this.rand() * 2, thirst: 0 });
+        else if (goal.curious) Object.assign(this, { state: "happy", wait: 1.4 });
         goal = null;
       }
     }
@@ -321,7 +358,7 @@ class Animal {
       /* Slow down for tight turns and near the end, so they don't skid. */
       const facing = Math.max(0, Math.cos(angleDiff(this.turn, Math.atan2(dx, dz))));
       want = pace * facing * Math.min(1, Math.hypot(dx, dz) / 1.2 + .3);
-    } else if (!this.asleep && (this.state === "come" || this.state === "eat" || this.state === "happy")) {
+    } else if (!this.asleep && (this.state === "come" || this.state === "eat" || (this.state === "happy" && toIsla < 6))) {
       this.turn += angleDiff(this.turn, Math.atan2(isla.x - this.x, isla.z - this.z)) * (1 - Math.exp(-dt * 5));
     }
     this.speed += (want - this.speed) * (1 - Math.exp(-dt * 5));
@@ -332,31 +369,66 @@ class Animal {
     this.pose(dt);
   }
 
+  /* Deciding what to do next while standing about: wander, come and see Isla, have a lie in the sun, or play. */
+  choose(herd, isla, toIsla) {
+    const w = herd.world.weather, t = herd.clock.t, out = this.where === "out" && !this.path;
+    const roll = this.rand();
+    if (out && !this.young && toIsla < 10 && herd.islaStill > 1.5 && roll < .3) {
+      const dx = this.x - isla.x, dz = this.z - isla.z, d = toIsla || 1, gap = this.K.r + 1.4;
+      const spot = herd.clampIn(this, isla.x + dx / d * gap, isla.z + dz / d * gap);
+      Object.assign(this, { target: { ...spot, curious: true }, state: "walk", stuck: 0, best: Infinity });
+      return;
+    }
+    if (out && this.young && !this.K.peck && roll < .3) { Object.assign(this, { state: "play", wait: 1.6 + this.rand() * 1.5 }); return; }
+    if (out && !this.K.peck && !w?.shelter && w?.type !== "snow" && t > .18 && t < .55 && roll > .88) { Object.assign(this, { state: "rest", wait: 10 + this.rand() * 10, grazing: false }); return; }
+    this.target = this.pick(herd);
+    Object.assign(this, { state: "walk", stuck: 0, best: Infinity });
+  }
+
   pose(dt) {
-    const K = this.K, moving = Math.min(1, this.speed / K.walk), swim = this.swimming, sleep = this.asleep;
+    const K = this.K, moving = Math.min(1, this.speed / K.walk), swim = this.swimming, sleep = this.asleep, rest = this.state === "rest";
     this.phase += dt * this.speed * K.step;
     const s = Math.sin(this.phase), swing = .5 * Math.min(1, moving);
-    const munching = this.state === "eat" || (this.state === "idle" && this.grazing);
-    if (this.rig) this.animate(dt, swim, sleep, munching);
-    if (!this.rig) this.legs.forEach((leg, i) => {
-      leg.visible = !swim && !sleep;
+    this.legs.forEach((leg, i) => {
+      leg.visible = !swim && !sleep && !rest;
       leg.rotation.x = (i === 0 || i === 3 ? s : -s) * swing;
     });
     let nod = Math.sin(this.phase) * .06 * moving;
-    if (munching) nod = K.peck ? K.graze * Math.max(0, Math.sin(this.time * 6)) ** 4 : K.graze + Math.sin(this.time * 5) * .06;
+    const munch = this.state === "eat" || this.state === "drink" || (this.state === "idle" && this.grazing);
+    if (munch) nod = K.peck ? K.graze * Math.max(0, Math.sin(this.time * 6)) ** 4 : K.graze + Math.sin(this.time * 5) * .06;
     if (this.state === "happy" || this.state === "come" || this.state === "follow") nod = -.15;
     if (sleep) nod = K.peck ? .25 : .55;
+    if (rest) nod = .2 + Math.sin(this.time * .7) * .05;
     this.nod += (nod - this.nod) * (1 - Math.exp(-dt * (K.peck ? 18 : 5)));
     this.head.rotation.x = this.nod;
+    /* Turn the head to watch Isla when she is close by. */
+    const isla = this.herdIsla;
+    let look = 0;
+    if (isla && !sleep && !munch && this.state !== "walk") {
+      const d = Math.hypot(isla.x - this.x, isla.z - this.z);
+      if (d < 7) look = clamp(angleDiff(this.turn, Math.atan2(isla.x - this.x, isla.z - this.z)), -.8, .8);
+    }
+    this.look += (look - this.look) * (1 - Math.exp(-dt * 4));
+    this.head.rotation.y = this.look;
+    /* Tails swish, faster when walking or happy; everyone breathes. */
+    if (this.tail) {
+      const fast = this.state === "happy" || this.state === "eat" ? 9 : 2.2 + moving * 3;
+      this.tail.rotation.z = Math.sin(this.time * fast + this.phase) * (this.kind === "pig" ? .5 : .28) * (sleep ? .15 : 1);
+      this.tail.rotation.x = .12 * moving + (this.kind === "horse" ? .1 : 0);
+    }
+    if (this.bodyMesh) {
+      const b = 1 + Math.sin(this.time * (sleep || rest ? 1.1 : 1.9)) * (sleep || rest ? .022 : .012);
+      this.bodyMesh.scale.set(b, b, 1);
+    }
     /* Birds waddle; ducks bob on the water. */
     let y = 0;
-    if (K.peck && !swim && !this.rig) this.root.rotation.z = Math.sin(this.phase) * .12 * moving;
+    if (K.peck && !swim) this.root.rotation.z = Math.sin(this.phase) * .12 * moving;
     else this.root.rotation.z = 0;
     if (swim) y = -.12 + Math.sin(this.time * 2.2) * .025;
-    else if (!K.peck && !this.rig) y = Math.abs(Math.cos(this.phase)) * .04 * moving;
-    if (this.state === "happy" && this.wait > .8 && !this.rig?.has("happy")) y += Math.abs(Math.sin(this.time * 9)) * .18;
-    if (sleep && !swim && this.rig?.has("sleep")) y = 0;
-    else if (sleep && !swim) y = -this.rest + Math.sin(this.time * 1.4) * .015;
+    else if (!K.peck) y = Math.abs(Math.cos(this.phase)) * .04 * moving;
+    if (this.state === "happy" && this.wait > .8) y += Math.abs(Math.sin(this.time * 9)) * .18;
+    if (this.state === "play") { y += Math.abs(Math.sin(this.time * 8)) * .3 * this.s; this.turn += dt * Math.sin(this.time * 2) * 2.5; }
+    if ((sleep || rest) && !swim) y = -this.rest + Math.sin(this.time * 1.4) * .015;
     this.root.position.set(this.x, y, this.z);
     this.root.rotation.y = this.turn;
     /* A thought bubble shows what a hungry animal wants; a heart shows a happy one. */
@@ -364,12 +436,12 @@ class Animal {
     const icon = this.heart > 0 ? "heart" : sleep ? "moon" : this.hungry ? this.food.id : this.sleepy && !this.follow && !this.path ? "house" : null;
     this.sprite.visible = !!icon;
     if (icon) this.sprite.material = bubble(icon);
-    this.sprite.position.set(0, K.high + Math.sin(this.time * 2.4) * .08 - y, 0);
+    this.sprite.position.set(0, (K.high + Math.sin(this.time * 2.4) * .08 - y) / this.s, 0);
   }
 }
 
 export class Herd {
-  constructor(scene, world, chores, clock, models = null) {
+  constructor(scene, world, chores, clock) {
     this.world = world;
     this.chores = chores;
     this.clock = clock;
@@ -393,7 +465,7 @@ export class Herd {
         z = f.z1 - 6 - (i * 0.61 % 1) * Math.min(14, f.z1 - f.z0 - 12);
         if (K.field === "chickenyard" || K.field === "pigyard") z = f.z0 + 6 + (i * 0.61 % 1) * 12;
       }
-      const a = new Animal(kind, name, look, x, z, rand, models?.animal(kind, name));
+      const a = new Animal(kind, name, look, x, z, rand);
       a.home = world.homes.find(h => h.id === HOME_OF[kind]);
       /* A sleeping spot of its own, in rows across the floor. */
       const n = ANIMALS.filter(x => x[0] === kind).length, cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);
@@ -421,7 +493,10 @@ export class Herd {
         use: () => this.use(a)
       });
     }
+    for (const a of this.animals) a.mum = this.animals.find(b => b.name === a.mumName) || null;
     world.animals = this.animals;
+    this.islaStill = 0;
+    this.shelters = {};
     this.morning();
   }
 
@@ -512,6 +587,8 @@ export class Herd {
     if (a.hungry && this.carry() === a.food.id) {
       /* A scatter of food feeds a whole flock crowding round; bigger animals get their own. */
       const fed = a.K.flock ? this.animals.filter(b => b.kind === a.kind && b.hungry && Math.hypot(b.x - a.x, b.z - a.z) < 3.5) : [a];
+      /* Feeding a mum feeds her young one too. */
+      for (const b of this.animals) if (b.hungry && b.mum && fed.includes(b.mum) && !fed.includes(b)) fed.push(b);
       for (const b of fed) Object.assign(b, { hungry: false, state: "eat", wait: 4 + b.rand() * 2, heart: 2.6, speed: 0 });
       const left = this.hungry(a.kind);
       const names = fed.length > 1 ? `${fed.slice(0, -1).map(b => b.name).join(", ")} and ${fed.at(-1).name}` : a.name;
@@ -560,9 +637,49 @@ export class Herd {
     return this.world.solids.resolve(c.x, c.z, a.K.r, a.kind === "duck" ? this.world.pond : undefined);
   }
 
+  /* Somewhere dry: the door of its own home or a tree in its field. Worked out once per field. */
+  shelter(a) {
+    const key = a.K.field;
+    if (!this.shelters[key]) {
+      const r = this.range(a), list = [a.home.front];
+      for (const [x, z] of TREES) if (x > r.x0 - 1 && x < r.x1 + 1 && z > r.z0 - 1 && z < r.z1 + 1) list.push({ x, z });
+      this.shelters[key] = list;
+    }
+    let best = null, close = Infinity;
+    for (const s of this.shelters[key]) { const d = Math.hypot(s.x - a.x, s.z - a.z); if (d < close) { close = d; best = s; } }
+    return best;
+  }
+
+  /* A spot beside a full trough in this animal's field, or null. */
+  trough(a) {
+    const t = this.chores.troughs.find(t => t.field === a.K.field && t.full);
+    if (!t) return null;
+    const f = this.fields[t.field], side = Math.sign((f.z0 + f.z1) / 2 - t.z) || 1;
+    return { x: t.x + (this.rand() - .5) * 1.6, z: t.z + side * (.9 + a.K.r), drink: true };
+  }
+  rand() { return Math.random(); }
+
+  /* The middle of this kind's group out in the field. */
+  centre(a) {
+    let x = 0, z = 0, n = 0;
+    for (const b of this.animals) if (b !== a && b.kind === a.kind && b.where === "out" && !b.path) { x += b.x; z += b.z; n++; }
+    return n ? { x: x / n, z: z / n } : null;
+  }
+
+  startled(a) {
+    if ((this.startleTime || 0) > 0) return;
+    this.startleTime = 3;
+    this.onStartle?.(a);
+  }
+
   tick(dt, isla) {
     this.hintTime -= dt;
+    this.startleTime = (this.startleTime || 0) - dt;
+    const moved = this.lastIsla ? Math.hypot(isla.x - this.lastIsla.x, isla.z - this.lastIsla.z) : 0;
+    this.islaStill = moved < dt * .5 ? this.islaStill + dt : 0;
+    this.lastIsla = { x: isla.x, z: isla.z };
     for (const a of this.animals) {
+      a.herdIsla = isla;
       a.update(dt, this, isla);
       const h = a.home;
       if (a.path && !h.gate.open) {

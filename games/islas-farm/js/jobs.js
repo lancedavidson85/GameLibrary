@@ -1,5 +1,5 @@
 /* Isla's jobs for one day, from breakfast to bedtime. */
-import { CRATES } from "./layout.js";
+import { CRATES, TAPS } from "./layout.js";
 import { FOODS, picture } from "./food.js";
 import { KINDS } from "./animals.js";
 
@@ -22,7 +22,7 @@ function nearest(list, isla) {
 }
 
 /* Aims marked inside are places in the farmhouse rather than out on the farm. */
-export function dailyJobs({ herd, chores, clock, house, meals, world }) {
+export function dailyJobs({ herd, chores, clock, house, meals, world, crops }) {
   const homes = world.homes;
   const breakfast = {
     id: "breakfast",
@@ -83,6 +83,34 @@ export function dailyJobs({ herd, chores, clock, house, meals, world }) {
       return t && { x: t.x, z: t.z, high: 2.2 };
     }
   };
+  /* Garden jobs only show up on days there is something growing or ready. */
+  const garden = [];
+  if (crops?.dry().length) garden.push({
+    id: "crops-water",
+    text: () => `Water the crops (${crops.dry().length} thirsty)`,
+    where: "Fill the watering can at a blue tap, then water each planted plot. Rain does it for you!",
+    icon: icon("water"),
+    well: "✓ The crops have had a good drink!",
+    later: "Too late today",
+    ready: () => !clock.dark,
+    done: () => crops.dry().length === 0,
+    aim: s => {
+      if (!crops.can) return nearest(TAPS.map(t => ({ x: t.x, z: t.z, high: 2.2 })), s.isla);
+      const p = nearest(crops.dry(), s.isla);
+      return p && { x: p.x, z: p.z, high: 1.8 };
+    }
+  });
+  if (crops?.ripeList().length) garden.push({
+    id: "crops-harvest",
+    text: () => `Harvest the ripe crops (${crops.ripeList().length} plots)`,
+    where: "Walk up to a ripe plot and harvest it, or drive the tractor with the harvester. Sell the basket at the farm shop.",
+    icon: icon("carrots"),
+    well: "✓ Everything ripe is in the basket!",
+    later: "Too late today",
+    ready: () => !clock.dark,
+    done: () => crops.ripeList().length === 0,
+    aim: s => { const p = nearest(crops.ripeList(), s.isla); return p && { x: p.x, z: p.z, high: 2.2 }; }
+  });
   const tucks = KIND_ORDER.map(kind => {
     const K = KINDS[kind], all = herd.of(kind), h = herd.homeOf(kind), place = h.name.toLowerCase();
     return {
@@ -126,5 +154,5 @@ export function dailyJobs({ herd, chores, clock, house, meals, world }) {
     done: () => false,
     aim: () => house.bedSpot
   };
-  return [breakfast, letOut, ...feeding, water, ...tucks, supper, bed];
+  return [breakfast, letOut, ...feeding, water, ...garden, ...tucks, supper, bed];
 }

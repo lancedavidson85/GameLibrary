@@ -1,6 +1,6 @@
 /* Isla's Farm: camera, game loop, the day from breakfast to bedtime, prompts and mini-map. */
 import { THREE, angleDiff, clamp } from "./kit.js";
-import { START, PLACES } from "./layout.js";
+import { START, PLACES, SHOP_DOOR } from "./layout.js";
 import { buildWorld } from "./world.js";
 import { Isla } from "./isla.js";
 import { Input, tap } from "./input.js";
@@ -14,41 +14,49 @@ import { House } from "./house.js";
 import { Sound } from "./sound.js";
 import { Coach } from "./coach.js";
 import { loadGame, saveGame, clearGame } from "./save.js";
-import { loadModels } from "./models.js";
+import { Weather, seasonOf, weatherOf } from "./seasons.js";
+import { Crops } from "./crops.js";
+import { Tractor } from "./tractor.js";
+import { Dog } from "./dog.js";
+import { Shop } from "./shop.js";
 
 const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-/* Filmic colour: richer light and softer highlights without washing out the farm's colours. */
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.08;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 480);
-/* Optional glTF models (see models/README.md). Falls back to the built-in models if none are set up. */
-const models = await loadModels();
-const world = buildWorld(scene), isla = new Isla(START.x, START.z, models.isla), clock = world.clock = new Clock();
+const world = buildWorld(scene), isla = new Isla(START.x, START.z), clock = world.clock = new Clock(), sound = new Sound();
 scene.add(isla.root);
-const chores = new Chores(scene, world, isla), herd = new Herd(scene, world, chores, clock, models), house = new House(), sound = new Sound();
+const chores = new Chores(scene, world, isla), herd = new Herd(scene, world, chores, clock), house = new House();
+const weather = new Weather(scene, world, sound), crops = new Crops(scene, world, sound), tractor = new Tractor(scene, world, crops, sound);
+const dog = new Dog(scene, world, sound), shop = new Shop(crops, sound), rooms = { house, shop };
 world.tick.push((dt, isla) => herd.tick(dt, isla));
-models.placeProps(scene, world.solids);
+world.tick.push((dt, who) => crops.tick(dt, who === isla ? isla : { x: 1e4, z: 1e4, turn: 0 }, clock));
+world.tick.push((dt, who) => dog.tick(dt, who, { clock, herd, tractor, inside: mode !== "farm" }));
+herd.onStartle = a => { sound.play(a.kind, .7); if (Math.hypot(dog.x - a.x, dog.z - a.z) < 12) sound.play("bark", .5); };
 
 /* The spot outside the farmhouse's front door, and a stand-in for Isla on the farm while she is indoors. */
 const FARM_DOOR = { x: 0, z: 36.4, high: 4.4 }, outside = { x: FARM_DOOR.x, z: FARM_DOOR.z, y: 0, speed: 0, turn: 0 };
+const DOORS = { house: FARM_DOOR, shop: SHOP_DOOR };
+const tips = { lower: false, tractor: false };
 const meals = { breakfast: false, supper: false }, flags = { tucked: false, dusk: false, dark: false };
 let mode = "farm", total = 0, best = 0, nightOpen = false;
 const allTucked = () => Object.keys(HOME_OF).every(k => herd.tucked(k));
 const mealReady = () => !meals.breakfast && !clock.dusk ? "breakfast" : clock.dusk && !meals.supper ? "supper" : null;
-const jobsToday = () => dailyJobs({ herd, chores, clock, house, meals, world });
+const jobsToday = () => dailyJobs({ herd, chores, clock, house, meals, world, crops });
 
 /* The helper points at the farmhouse door for jobs indoors, and at the way out for jobs on the farm. */
 const helper = new Helper(scene, jobsToday(), {
   finished: "All the day jobs are done! Evening is coming early.",
-  place: to => !to || !!to.inside === (mode === "house") ? to : mode === "house" ? house.exit : FARM_DOOR,
+  place: to => !to ? to : mode === "farm" ? (to.inside ? FARM_DOOR : to) : mode === "house" && to.inside ? to : rooms[mode].exit,
   onTick: () => sound.play("chime")
 });
 world.say = (text, kind) => helper.cheer(text, kind);
 
 world.things.push({ x: FARM_DOOR.x, z: FARM_DOOR.z, r: 2.4, label: () => clock.dusk ? "go home" : "go inside", use: () => { sound.play("door"); go("house"); } });
+world.things.push({ x: SHOP_DOOR.x, z: SHOP_DOOR.z, r: 2.4, label: () => "go into the farm shop", use: () => { sound.play("door"); go("shop"); } });
+world.things.push({ get x() { return tractor.x; }, get z() { return tractor.z; }, r: 3.4, vehicle: true, keen: () => true, label: () => tractor.driving ? "get off the tractor" : "drive the tractor", use: () => drive(!tractor.driving) });
+shop.bind({ leave: () => { sound.play("door"); go("farm", { x: SHOP_DOOR.x, z: SHOP_DOOR.z - 1.6, turn: Math.PI }); }, say: (t, k) => helper.cheer(t, k) });
 house.bind({
   mealReady,
   eat: meal => {
@@ -78,7 +86,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 68 : 55;
   camera.updateProjectionMatrix();
-  if (!playing) { if (mode === "house") house.view(camera, isla, 1); draw(); }
+  if (!playing) { if (mode !== "farm") rooms[mode].view(camera, isla, 1); draw(); }
 }
 function watchSpeed(dt) {
   quality.warm += dt;
@@ -92,25 +100,26 @@ function watchSpeed(dt) {
   if (quality.ratio > .8) {
     quality.ratio = Math.max(.75, quality.ratio * .8);
     resize();
-  } else if (fps < 30 && !quality.thinned) { quality.thinned = true; world.thinGrass?.(); }
-  else if (fps < 30) world.sun.castShadow = house.sun.castShadow = false;
+  } else if (fps < 30) world.sun.castShadow = house.sun.castShadow = shop.sun.castShadow = false;
 }
 
 /* ---------- Camera ---------- */
 function moveCamera(dt) {
   const look = input.takeLook(dt);
-  if (mode === "house") { house.view(camera, isla, dt); return; }
+  if (mode !== "farm") { rooms[mode].view(camera, isla, dt); return; }
   cam.yaw -= look.x;
   cam.pitch = clamp(cam.pitch + look.y, .06, 1.15);
   cam.want = clamp(cam.want + look.zoom * .8, 4, 12);
+  const want = cam.want + (tractor.driving ? 4 : 0), high = tractor.driving ? 2.4 : 1.35;
+  focus.y += (high - focus.y) * (1 - Math.exp(-dt * 4));
   /* Swing gently round behind Isla when nobody is steering the camera. */
   if (input.sinceLook > 1.5 && isla.speed > 1) cam.yaw += Math.sin(angleDiff(cam.yaw, isla.turn + Math.PI)) * dt * 1.1;
   const ease = 1 - Math.exp(-dt * 14);
   focus.x += (isla.x - focus.x) * ease;
   focus.z += (isla.z - focus.z) * ease;
   const flat = Math.cos(cam.pitch), ux = Math.sin(cam.yaw) * flat, uy = Math.sin(cam.pitch), uz = Math.cos(cam.yaw) * flat;
-  const clearTo = world.solids.sight(focus.x, focus.y, focus.z, focus.x + ux * cam.want, focus.y + uy * cam.want, focus.z + uz * cam.want);
-  const to = clearTo < 1 ? Math.max(1.6, clearTo * cam.want - .4) : cam.want;
+  const clearTo = world.solids.sight(focus.x, focus.y, focus.z, focus.x + ux * want, focus.y + uy * want, focus.z + uz * want);
+  const to = clearTo < 1 ? Math.max(1.6, clearTo * want - .4) : want;
   cam.dist += (to - cam.dist) * (1 - Math.exp(-dt * (to < cam.dist ? 18 : 4)));
   camera.position.set(focus.x + ux * cam.dist, focus.y + uy * cam.dist, focus.z + uz * cam.dist);
   camera.lookAt(focus.x, focus.y + .15, focus.z);
@@ -118,12 +127,15 @@ function moveCamera(dt) {
 
 /* ---------- Indoors and out ---------- */
 function go(to, spot) {
+  if (tractor.driving) drive(false, true);
   mode = to;
-  (to === "house" ? house.scene : scene).add(isla.root, helper.mark);
-  if (to === "house") {
-    Object.assign(isla, spot || { x: house.door.x, z: house.door.z, turn: Math.PI / 2 });
-    house.cam.x = clamp(isla.x * .6, -3.5, 3.5);
-    house.light(world.now.low, world.now.high, world.now.night);
+  const room = rooms[to];
+  (room ? room.scene : scene).add(isla.root, helper.mark);
+  if (room) {
+    Object.assign(isla, spot || { x: room.door.x, z: room.door.z, turn: Math.PI / 2 });
+    Object.assign(outside, { x: DOORS[to].x, z: DOORS[to].z });
+    room.cam.x = clamp(isla.x * .6, -3.5, 3.5);
+    room.light(world.now.low, world.now.high, world.now.night);
   } else {
     Object.assign(isla, spot || { x: FARM_DOOR.x, z: FARM_DOOR.z - 2.2, turn: Math.PI });
     /* Stand behind Isla, looking out over the farm, so "forward" walks away from the door. */
@@ -136,6 +148,26 @@ function go(to, spot) {
   near = null;
   if (playing) { findNear(); showPrompt(); }
   mapTime = 0;
+}
+
+/* Climbing on and off the tractor. Isla gets off on the left, wherever there is room. */
+function drive(on, quiet) {
+  if (on === tractor.driving) return;
+  tractor.driving = on;
+  if (on) {
+    chores.set(chores.carry);
+    if (!quiet) sound.play("engine");
+    cam.yaw = tractor.heading + Math.PI;
+    if (!tips.tractor) { tips.tractor = true; helper.cheer(input.touch ? "Steer with your left thumb. Tap Tool to change the tractor's tool!" : "Steer with WASD. Press T to change the tractor's tool, and E to get off.", "hint"); }
+  } else {
+    const s = Math.sin(tractor.heading), c = Math.cos(tractor.heading), p = world.solids.resolve(tractor.x + c * 2.2, tractor.z - s * 2.2, .5);
+    Object.assign(isla, { x: p.x, z: p.z, y: 0, vy: 0, vx: 0, vz: 0, speed: 0 });
+    isla.root.rotation.set(0, isla.turn, 0);
+    isla.body.position.y = 0;
+    isla.place();
+  }
+  crops.active = !on;
+  paintFarmbar();
 }
 
 /* ---------- Things Isla can use ---------- */
@@ -161,8 +193,9 @@ function noises(t, label) {
 }
 function findNear() {
   let best = null, close = Infinity;
-  const things = mode === "house" ? house.things : world.things;
+  const things = mode === "farm" ? world.things : rooms[mode].things, driving = tractor.driving;
   for (const t of things) {
+    if (driving && !t.vehicle && !/gate/.test(t.label())) continue;
     const d = Math.hypot(t.x - isla.x, t.z - isla.z), score = d - (t.keen?.() ? 3 : 0);
     if (d < t.r && score < close && t.label()) { best = t; close = score; }
   }
@@ -187,60 +220,64 @@ function showPrompt() {
   }
 }
 function findPlace(dt) {
-  const here = mode === "house" ? "Isla's home" : PLACES.find(p => isla.x > p.x0 && isla.x < p.x1 && isla.z > p.z0 && isla.z < p.z1)?.name || "";
+  const here = mode === "house" ? "Isla's home" : mode === "shop" ? "Farm shop" : PLACES.find(p => isla.x > p.x0 && isla.x < p.x1 && isla.z > p.z0 && isla.z < p.z1)?.name || "";
   placeTime -= dt;
   if (here !== place) {
     place = here;
     if (here) { $("place").textContent = here; placeTime = 2.6; }
+    if (!tips.lower && PLACES.findIndex(p => p.name === here) >= PLACES.findIndex(p => p.name === "Long field")) {
+      tips.lower = true;
+      helper.cheer("Welcome to the lower farm! Grow crops, sell them at the farm shop, and explore down to the river.", "hint");
+    }
   }
   $("place").classList.toggle("show", placeTime > 0);
 }
 
 /* ---------- Mini-map, with north at the top ---------- */
-const mapCtx = $("map").getContext("2d"), MAP = 176, small = document.createElement("canvas");
-small.width = small.height = MAP * 2;
+const mapCtx = $("map").getContext("2d"), MAP = 176, small = document.createElement("canvas"), G = world.groundArt, PX = 2.67;
+small.width = Math.round(G.w * PX);
+small.height = Math.round(G.d * PX);
 {
-  const c = small.getContext("2d"), k = small.width / world.groundArt.span, at = v => (v + world.groundArt.span / 2) * k;
+  const c = small.getContext("2d"), ax = v => (v - G.x0) * PX, az = v => (v - G.z0) * PX;
   c.imageSmoothingQuality = "high";
-  c.drawImage(world.groundArt.canvas, 0, 0, small.width, small.width);
+  c.drawImage(G.canvas, 0, 0, small.width, small.height);
   c.fillStyle = "#7f5434";
-  for (const b of world.solids.boxes) if (!world.gates.some(g => g.solid === b)) c.fillRect(at(b.x0), at(b.z0), Math.max(2, (b.x1 - b.x0) * k), Math.max(2, (b.z1 - b.z0) * k));
+  for (const b of world.solids.boxes) if (!world.gates.some(g => g.solid === b)) c.fillRect(ax(b.x0), az(b.z0), Math.max(2, (b.x1 - b.x0) * PX), Math.max(2, (b.z1 - b.z0) * PX));
   for (const b of world.solids.tall) {
-    const home = world.homes.find(h => h.area.x0 === b.x0 && h.area.z0 === b.z0);
-    c.fillStyle = home ? home.wall : b.x0 < -40 ? "#5aa0c8" : "#e2604a";
-    c.fillRect(at(b.x0), at(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+    const home = world.homes.find(h => h.area.x0 === b.x0 && h.area.z0 === b.z0), mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
+    c.fillStyle = home ? home.wall : mz > 70 ? (mx > 40 ? "#f3ead8" : mx < -2 ? "#8d97a6" : "#3f8f58") : b.x0 < -40 ? "#5aa0c8" : "#e2604a";
+    c.fillRect(ax(b.x0), az(b.z0), (b.x1 - b.x0) * PX, (b.z1 - b.z0) * PX);
   }
 }
 function drawMap() {
-  const me = mode === "house" ? outside : isla, span = world.groundArt.span, k = MAP * 1.35 / span, at = v => (v + span / 2) * k;
+  const me = mode !== "farm" ? outside : isla, k = MAP * 1.35 / 132, ax = v => (v - G.x0) * k, az = v => (v - G.z0) * k;
   /* Slide the map with Isla, but stop at its edges. */
-  const slide = v => clamp(MAP / 2 - at(v), MAP - span * k - 14, 14), ox = slide(me.x), oz = slide(me.z);
+  const ox = clamp(MAP / 2 - ax(me.x), MAP - G.w * k - 14, 14), oz = clamp(MAP / 2 - az(me.z), MAP - G.d * k - 14, 14);
   mapCtx.fillStyle = "#6fbf4d";
   mapCtx.fillRect(0, 0, MAP, MAP);
   mapCtx.save();
   mapCtx.translate(ox, oz);
-  mapCtx.drawImage(small, 0, 0, span * k, span * k);
-  /* The map darkens a little at night, like the farm. */
+  mapCtx.drawImage(small, 0, 0, G.w * k, G.d * k);
+  /* The map follows the seasons and darkens a little at night, like the farm. */
+  const season = world.weather.season;
+  if (season === "winter") { mapCtx.fillStyle = "rgba(240,246,255,.55)"; mapCtx.fillRect(0, 0, G.w * k, G.d * k); }
+  if (season === "autumn") { mapCtx.fillStyle = "rgba(220,140,40,.18)"; mapCtx.fillRect(0, 0, G.w * k, G.d * k); }
   if (world.now.night > .05) {
     mapCtx.fillStyle = `rgba(20, 30, 70, ${world.now.night * .4})`;
-    mapCtx.fillRect(0, 0, span * k, span * k);
+    mapCtx.fillRect(0, 0, G.w * k, G.d * k);
   }
-  for (const g of world.gates) {
-    mapCtx.fillStyle = g.open ? "#ffd23f" : "#ffffff";
-    mapCtx.beginPath();
-    mapCtx.arc(at(g.x), at(g.z), 3, 0, 7);
-    mapCtx.fill();
+  const dot = (x, z, r, color) => { mapCtx.fillStyle = color; mapCtx.beginPath(); mapCtx.arc(ax(x), az(z), r, 0, 7); mapCtx.fill(); };
+  for (const g of world.gates) dot(g.x, g.z, 3, g.open ? "#ffd23f" : "#ffffff");
+  for (const a of herd.animals) dot(a.x, a.z, a.kind === "chicken" || a.kind === "duck" || a.young ? 1.8 : 2.6, a.K.dot);
+  dot(dog.x, dog.z, 2, "#3b2a22");
+  if (!tractor.driving) {
+    mapCtx.fillStyle = "#2f8f3a";
+    mapCtx.fillRect(ax(tractor.x) - 3.5, az(tractor.z) - 3.5, 7, 7);
   }
-  for (const a of herd.animals) {
-    mapCtx.fillStyle = a.K.dot;
-    mapCtx.beginPath();
-    mapCtx.arc(at(a.x), at(a.z), a.kind === "chicken" || a.kind === "duck" ? 1.8 : 2.6, 0, 7);
-    mapCtx.fill();
-  }
-  const raw = helper.target(helper.current), goal = raw?.inside ? FARM_DOOR : raw;
+  const raw = helper.target(helper.current), goal = raw?.inside ? (mode === "farm" ? FARM_DOOR : null) : raw;
   if (goal) {
     /* A ring round the place to go, held at the map's edge when it is further away. */
-    const half = MAP / 2 - 12, gx = clamp(at(goal.x) + ox, MAP / 2 - half, MAP / 2 + half), gz = clamp(at(goal.z) + oz, MAP / 2 - half, MAP / 2 + half);
+    const half = MAP / 2 - 12, gx = clamp(ax(goal.x) + ox, MAP / 2 - half, MAP / 2 + half), gz = clamp(az(goal.z) + oz, MAP / 2 - half, MAP / 2 + half);
     mapCtx.save();
     mapCtx.translate(-ox, -oz);
     mapCtx.beginPath();
@@ -250,20 +287,29 @@ function drawMap() {
     mapCtx.stroke();
     mapCtx.restore();
   }
-  mapCtx.translate(at(me.x), at(me.z));
-  mapCtx.rotate(mode === "house" ? Math.PI : -isla.turn);
+  mapCtx.translate(ax(me.x), az(me.z));
+  mapCtx.rotate(mode !== "farm" ? Math.PI : -isla.turn);
   mapCtx.beginPath();
   mapCtx.moveTo(0, 10);
   mapCtx.lineTo(7, -7);
   mapCtx.lineTo(0, -3);
   mapCtx.lineTo(-7, -7);
   mapCtx.closePath();
-  mapCtx.fillStyle = "#e8483f";
+  mapCtx.fillStyle = tractor.driving ? "#2f8f3a" : "#e8483f";
   mapCtx.strokeStyle = "#ffffff";
   mapCtx.lineWidth = 3;
   mapCtx.stroke();
   mapCtx.fill();
   mapCtx.restore();
+}
+
+/* ---------- Coins, basket, seeds and watering can ---------- */
+function paintFarmbar() {
+  crops.paint();
+  $("toolChip").hidden = !tractor.driving;
+  $("toolChip").textContent = `${tractor.toolInfo.icon} ${tractor.toolInfo.name}`;
+  /* On a touchscreen the Jump button becomes the tool switch, showing which tool is on. */
+  $("jumpBtn").textContent = tractor.driving ? (tractor.tool ? tractor.toolInfo.name : "Tool") : "Jump";
 }
 
 /* ---------- The day ---------- */
@@ -286,7 +332,7 @@ function watchDay(dt) {
   }
   if (clock.t >= 1) endDay("late");
   house.showMeal(mealReady());
-  if (mode === "house" && (lightTime -= dt) <= 0) { lightTime = .2; house.light(world.now.low, world.now.high, world.now.night); }
+  if (mode !== "farm" && (lightTime -= dt) <= 0) { lightTime = .2; rooms[mode].light(world.now.low, world.now.high, world.now.night); }
 
   hudTime -= dt;
   if (hudTime <= 0) {
@@ -297,15 +343,21 @@ function watchDay(dt) {
       text += ` · dark in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     }
     $("clockText").textContent = text;
+    const wl = weather.label;
+    $("weather").textContent = wl.icon;
+    $("weather").title = wl.text;
+    $("weatherText").textContent = wl.text;
     $("clockIcon").textContent = clock.dark ? "🌙" : clock.dusk ? "🌇" : clock.t < .14 ? "🌅" : "☀️";
     $("clockFill").style.width = `${clock.t * 100}%`;
   }
 
   /* Birdsong by day, crickets by night, and now and then a call from an animal nearby. */
-  const me = mode === "house" ? outside : isla, quiet = mode === "house" ? .35 : 1;
+  const me = mode !== "farm" ? outside : isla, quiet = mode !== "farm" ? .35 : 1;
   if ((noise.bird -= dt) <= 0) {
     noise.bird = 2.5 + Math.random() * 5;
-    sound.play(clock.dark ? "cricket" : clock.dusk ? (Math.random() < .5 ? "cricket" : "bird") : "bird", quiet);
+    /* No birdsong in heavy rain, and no crickets in winter. */
+    const cold = world.weather.season === "winter";
+    if (!world.weather.raining) sound.play(clock.dark ? (cold ? "" : "cricket") : clock.dusk ? (Math.random() < .5 && !cold ? "cricket" : "bird") : "bird", quiet);
   }
   if ((noise.animal -= dt) <= 0) {
     noise.animal = 4 + Math.random() * 5;
@@ -316,7 +368,8 @@ function watchDay(dt) {
 
 function endDay(why) {
   if (nightOpen) return;
-  const late = herd.tuckAll();
+  if (tractor.driving) drive(false, true);
+  const late = herd.tuckAll(), garden = { ...crops.today };
   const stars = [
     ["Let every animal out", ticked("out")],
     ["Fed every animal", FOODS.every(f => ticked(`feed-${f.eater}`))],
@@ -342,7 +395,8 @@ function endDay(why) {
     return li;
   }));
   const names = late.length > 2 ? `${late.slice(0, 2).join(", ")} and ${late.length - 2} more` : late.join(" and ");
-  $("nightNote").textContent = late.length ? `Grandpa tucked in ${names}. Try to bring everyone home before dark tomorrow.` : why === "late" ? "It got very late, so Isla went straight to bed." : "Every animal is safe and snug. Sweet dreams!";
+  let note = late.length ? `Grandpa tucked in ${names}. Try to bring everyone home before dark tomorrow.` : why === "late" ? "It got very late, so Isla went straight to bed." : "Every animal is safe and snug. Sweet dreams!";
+  if (garden.picked || garden.earned) note += ` Isla picked ${garden.picked} and earned ${garden.earned} coins today.`;
   $("nightTotal").textContent = `★ ${total} stars so far · best day ${best} of 5`;
   $("nextBtn").textContent = `Start day ${day + 1}`;
   $("night").hidden = false;
@@ -350,7 +404,10 @@ function endDay(why) {
   sound.play("lullaby", .9);
   stars.forEach((s, i) => { if (s[1]) setTimeout(() => sound.play("star"), 600 + i * 260); });
   /* Save as the start of tomorrow, so closing the page now loses nothing. */
-  newDay(day + 1, false);
+  const ripened = newDay(day + 1, false), next = weather.label;
+  if (ripened) note += ` Overnight, ${ripened} ${ripened === 1 ? "plot" : "plots"} of crops ripened.`;
+  note += ` Tomorrow: ${next.icon} ${next.text}.`;
+  $("nightNote").textContent = note;
   save();
   /* Snuggled up in bed behind the summary. */
   isla.root.position.set(house.pillow.x, .78, house.pillow.z + 1.55);
@@ -361,14 +418,17 @@ function endDay(why) {
 
 function newDay(day, greet = true) {
   clock.morning(day);
+  weather.morning(day);
+  const type = weatherOf(day), ripened = crops.morning(day, seasonOf(day).id, type === "rain" || type === "storm");
   herd.morning();
   chores.reset();
   meals.breakfast = meals.supper = false;
   Object.assign(flags, { tucked: false, dusk: false, dark: false });
   helper.setJobs(jobsToday());
-  world.light(0);
+  world.light(0, true);
   go("house", { x: 3, z: .2, turn: 0 });
   if (greet) helper.cheer(`Good morning! Day ${day}`);
+  return ripened;
 }
 
 /* ---------- Saving ---------- */
@@ -378,7 +438,8 @@ function snapshot() {
     isla: { x: +isla.x.toFixed(2), z: +isla.z.toFixed(2), turn: +isla.turn.toFixed(2) },
     carry: chores.carry, animals: herd.save(), left: [...herd.left],
     troughs: chores.troughs.map(t => t.full), gates: world.gates.map(g => g.open),
-    meals: { ...meals }, flags: { ...flags }, coach: { at: coach.at, off: coach.off }
+    meals: { ...meals }, flags: { ...flags }, coach: { at: coach.at, off: coach.off },
+    crops: crops.save(), tractor: tractor.save(), tips: { ...tips }
   };
 }
 function save() { saveGame(snapshot()); saveTime = 5; }
@@ -391,12 +452,16 @@ function restore(s) {
   Object.assign(meals, { breakfast: !!s.meals?.breakfast, supper: !!s.meals?.supper });
   Object.assign(flags, { tucked: !!s.flags?.tucked, dusk: !!s.flags?.dusk, dark: !!s.flags?.dark });
   s.gates?.forEach((open, i) => world.gates[i]?.set(!!open));
+  weather.morning(clock.day);
+  crops.load(s.crops, clock.day, seasonOf(clock.day).id);
+  tractor.load(s.tractor);
+  Object.assign(tips, s.tips || {});
   herd.load(s.animals, s.left);
   chores.reset(s.troughs);
   if (s.carry) chores.set(s.carry);
   helper.setJobs(jobsToday(), true);
-  world.light(clock.t);
-  go(s.mode === "house" ? "house" : "farm", s.isla && { x: +s.isla.x || 0, z: +s.isla.z || 0, turn: +s.isla.turn || 0 });
+  world.light(clock.t, true);
+  go(rooms[s.mode] ? s.mode : "farm", s.isla && { x: +s.isla.x || 0, z: +s.isla.z || 0, turn: +s.isla.turn || 0 });
   coach.resume(s.coach?.at, s.coach?.off || clock.day > 1);
 }
 
@@ -440,11 +505,23 @@ const coach = new Coach([
 
 /* ---------- Loop ---------- */
 function step(dt) {
-  const inside = mode === "house", w = input.walk(), yaw = inside ? 0 : cam.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
-  isla.update(dt, { x: w.x * cos + w.y * sin, z: w.y * cos - w.x * sin }, inside ? house.solids : world.solids);
+  const inside = mode !== "farm", room = rooms[mode], w = input.walk(), yaw = inside ? 0 : cam.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const wish = { x: w.x * cos + w.y * sin, z: w.y * cos - w.x * sin };
+  if (tractor.driving) {
+    tractor.update(dt, wish, world.solids, herd.animals);
+    const seat = tractor.seat;
+    Object.assign(isla, { x: seat.x, z: seat.z, turn: tractor.heading, speed: Math.abs(tractor.speed) });
+    isla.root.position.set(seat.x, 1.02, seat.z);
+    isla.root.rotation.set(0, tractor.heading, tractor.roll);
+    isla.seat(dt, Math.abs(Math.sin(performance.now() / 70)) * .015 * Math.min(1, Math.abs(tractor.speed)));
+  } else {
+    isla.update(dt, wish, inside ? room.solids : world.solids);
+    tractor.update(dt, { x: 0, z: 0 }, world.solids, herd.animals);
+  }
   clock.tick(dt);
   for (const t of world.tick) t(dt, inside ? outside : isla);
-  if (inside) for (const t of house.tick) t(dt, isla);
+  if (inside) for (const t of room.tick) t(dt, isla);
+  weather.tick(dt, clock, inside ? outside : isla, inside);
   moveCamera(dt);
   findNear();
   findPlace(dt);
@@ -455,7 +532,7 @@ function step(dt) {
   if (mapTime <= 0) { drawMap(); mapTime = .1; }
   if (playing && (saveTime -= dt) <= 0) save();
 }
-function draw() { renderer.render(mode === "house" ? house.scene : scene, camera); }
+function draw() { renderer.render(rooms[mode]?.scene || scene, camera); }
 function frame(now) {
   if (!playing) return;
   requestAnimationFrame(frame);
@@ -482,6 +559,8 @@ function play() {
 function pause() {
   if (!playing) return;
   playing = false;
+  sound.loop("rain", 0);
+  sound.loop("engine", 0);
   input.stop();
   save();
   $("paused").hidden = false;
@@ -501,13 +580,33 @@ function paintSound() {
   $("pauseSound").textContent = sound.muted ? "🔇 Sound is off" : "🔊 Sound is on";
 }
 
-const input = new Input(view, { onUse: use, onJump: () => { if (!isla.airborne) sound.play("jump", .6); isla.jump(); }, onHelp: () => helper.toggle(), onPause: pause, onSound: toggleSound });
+function nextTool() {
+  if (!tractor.driving) return;
+  const t = tractor.nextTool();
+  helper.cheer(`${t.icon} ${t.name}${t.id === "seeder" ? ` · planting ${crops.crop.name}` : ""}`, "hint");
+  paintFarmbar();
+}
+function nextSeed() {
+  crops.nextSeed();
+  helper.cheer(`${crops.crop.icon} ${crops.crop.one} seeds: ${crops.seeds[crops.crop.id]} left`, "hint");
+  sound.play("pick", .6);
+}
+const input = new Input(view, {
+  onUse: use,
+  onJump: () => { if (tractor.driving) { nextTool(); return; } if (!isla.airborne) sound.play("jump", .6); isla.jump(); },
+  onTool: nextTool, onSeed: nextSeed,
+  onHelp: () => helper.toggle(), onPause: pause, onSound: toggleSound
+});
+tap($("seedBtn"), nextSeed);
 $("playBtn").addEventListener("click", play);
 $("resumeBtn").addEventListener("click", play);
 $("nextBtn").addEventListener("click", () => { isla.root.rotation.x = 0; isla.place(); helper.cheer(`Good morning! Day ${clock.day}`); play(); });
 $("newBtn").addEventListener("click", () => {
   clearGame();
   total = best = 0;
+  crops.load({ plots: crops.plots.map((p, i) => i < crops.fieldStart ? [1, [1, 0, 3][Math.floor(i / 5) % 3], 1, 0] : [0, -1, 0, 0]), seeds: { carrot: 10, cabbage: 4, corn: 0, pumpkin: 0, wheat: 9 }, stock: {}, coins: 25, can: 12, sel: 0, picked: crops.picked.map(() => -9), tomatoDay: 0 }, 1, "spring");
+  tractor.load({ x: -36, z: -7, h: -.5, tool: 0 });
+  Object.assign(tips, { lower: false, tractor: false });
   newDay(1, false);
   coach.resume(0, false);
   play();
@@ -529,6 +628,7 @@ if (saved) {
   $("newBtn").hidden = false;
 }
 paintSound();
+paintFarmbar();
 step(0);
 $("place").classList.remove("show");
 $("coach").hidden = true;
@@ -540,5 +640,6 @@ $("playBtn").focus();
 /* A handle for testing from the browser console. */
 window.farm = {
   isla, world, herd, chores, cam, input, helper, clock, house, meals, flags, sound, coach, step, draw, renderer, save, endDay, go,
+  weather, crops, tractor, dog, shop, drive, newDay,
   get state() { return { playing, mode, near: near?.label(), place, total, nightOpen }; }
 };

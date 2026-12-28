@@ -8,7 +8,8 @@ import { fences } from "./fences.js";
 import { farmhouse, home, store } from "./buildings.js";
 import { pump, yard } from "./yard.js";
 import { pond, trees, tufts } from "./nature.js";
-import { details } from "./detail.js";
+import { lowerFarm } from "./lowerfarm.js";
+import { life } from "./life.js";
 
 export function buildWorld(scene) {
   /* things are what Isla can use, and tick holds everything that moves. */
@@ -20,11 +21,12 @@ export function buildWorld(scene) {
   farmhouse(props, world.solids);
   store(props, world.solids);
   yard(props, world.solids);
-  scene.add(props.grounded().mesh());
+  scene.add(props.mesh());
   pump(scene, world);
   pond(scene, world, rand);
   trees(scene, world.solids, rand);
   tufts(scene, rand);
-  details(scene, world, rand);
+  lowerFarm(scene, world);
+  life(scene, world);
   return world;
 }

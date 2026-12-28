@@ -111,6 +111,47 @@ export class Sound {
       case "lullaby": [523, 659, 784, 659, 587, 523, 392, 523].forEach((f, i) => T(f, .7, { vol: .1, at: i * .38, attack: .06 })); break;
       case "bird": for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) T(2600 + Math.random() * 900, .09, { to: 3600 + Math.random() * 600, vol: .045, at: i * .13 }); break;
       case "cricket": for (let i = 0; i < 4; i++) T(4300, .05, { vol: .025, at: i * .07 }); break;
+      case "thunder": N(3.2, { vol: .5, filter: ["lowpass", 160], attack: .08 }); N(1.2, { vol: .3, filter: ["lowpass", 420], at: .05 }); T(42, 2.5, { type: "sawtooth", to: 30, vol: .12, filter: ["lowpass", 120], attack: .1 }); break;
+      case "bark": for (let i = 0; i < 2; i++) { T(520, .12, { type: "square", to: 300, vol: .1, at: i * .2, filter: ["bandpass", 900], q: 2 }); N(.08, { vol: .08, at: i * .2, filter: ["bandpass", 1200] }); } break;
+      case "coin": [1319, 1760, 2093].forEach((f, i) => T(f, .25, { type: "square", vol: .05, at: i * .07, filter: ["lowpass", 3000] })); break;
+      case "dig": N(.25, { vol: .25, filter: ["lowpass", 700], attack: .01 }); N(.18, { vol: .15, at: .18, filter: ["bandpass", 500] }); break;
+      case "plant": T(330, .12, { to: 500, vol: .1 }); N(.15, { vol: .1, filter: ["lowpass", 900] }); break;
+      case "water": N(.9, { vol: .16, filter: ["highpass", 2200], attack: .05 }); break;
+      case "harvest": T(520, .12, { to: 780, vol: .14 }); T(780, .16, { to: 1040, vol: .12, at: .1 }); N(.2, { vol: .12, filter: ["bandpass", 1400] }); break;
+      case "engine": T(70, .5, { type: "sawtooth", to: 110, vol: .14, filter: ["lowpass", 400] }); break;
     }
+  }
+
+  /* Sounds that keep going, such as rain and the tractor engine. level 0 is silent; pitch lifts the engine as it speeds up. */
+  loop(name, level, pitch = 1) {
+    if (!this.ctx) return;
+    this.loops ||= {};
+    let l = this.loops[name];
+    if (!l) {
+      if (level < .01) return;
+      const c = this.ctx, g = c.createGain();
+      g.gain.value = 0;
+      g.connect(this.master);
+      l = this.loops[name] = { g };
+      if (name === "rain") {
+        const s = c.createBufferSource(), hi = c.createBiquadFilter(), lo = c.createBiquadFilter();
+        s.buffer = this.hiss; s.loop = true;
+        hi.type = "highpass"; hi.frequency.value = 600;
+        lo.type = "lowpass"; lo.frequency.value = 5200;
+        s.connect(hi).connect(lo).connect(g);
+        s.start();
+      } else {
+        const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter();
+        o.type = "sawtooth"; o2.type = "square";
+        o.frequency.value = 48; o2.frequency.value = 24;
+        f.type = "lowpass"; f.frequency.value = 360;
+        o.connect(f); o2.connect(f); f.connect(g);
+        o.start(); o2.start();
+        Object.assign(l, { o, o2 });
+      }
+    }
+    const t = this.ctx.currentTime;
+    l.g.gain.setTargetAtTime(Math.max(0, level) * (name === "rain" ? .5 : .16), t, .15);
+    if (l.o) { l.o.frequency.setTargetAtTime(44 * pitch, t, .1); l.o2.frequency.setTargetAtTime(22 * pitch, t, .1); }
   }
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="Isla's Farm: help Isla look after the animals on her family's 3D farm.">
+  <meta name="description" content="Isla's Farm: help Isla look after the animals, grow crops and drive the tractor on her family's 3D farm, through every season.">
   <meta name="theme-color" content="#86cf5c">
   <title>Isla's Farm · GameLibrary</title>
   <link rel="icon" href="../../assets/favicon.svg">
@@ -29,8 +29,15 @@
     </section>
     <canvas class="map" id="map" width="176" height="176" aria-label="Map of the farm"></canvas>
     <div class="timebar">
-      <p class="clock" id="clock" aria-live="off"><span id="clockIcon" aria-hidden="true">🌅</span><span class="clock-text" id="clockText">Day 1 · Morning</span><span class="clock-track" aria-hidden="true"><span class="clock-fill" id="clockFill"></span></span></p>
+      <p class="clock" id="clock" aria-live="off"><span id="clockIcon" aria-hidden="true">🌅</span><span class="clock-text" id="clockText">Day 1 · Morning</span><span class="weather" id="weather" aria-hidden="true">🌷☀️</span><span class="sr" id="weatherText">Spring · Sunny</span><span class="clock-track" aria-hidden="true"><span class="clock-fill" id="clockFill"></span></span></p>
       <button class="round small" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true" title="Sound on (M)">🔊</button>
+    </div>
+    <div class="farmbar" id="farmbar">
+      <span class="chip" title="Coins"><span aria-hidden="true">🪙</span> <span id="coins">0</span><span class="sr"> coins</span></span>
+      <span class="chip" title="Harvest basket"><span aria-hidden="true">🧺</span> <span id="basketCount">0</span><span class="sr"> in the basket</span></span>
+      <span class="chip" title="Watering can"><span aria-hidden="true">💧</span> <span id="canLevel">12/12</span></span>
+      <button class="chip seed" id="seedBtn" type="button" title="Change seeds (Q)">🥕 Carrot ×0</button>
+      <span class="chip tool" id="toolChip" hidden></span>
     </div>
     <aside class="coach" id="coach" hidden aria-live="polite">
       <small id="coachStep"></small>
@@ -52,15 +59,18 @@
     <div class="card">
       <h1 id="startTitle">Isla's Farm</h1>
       <p>Isla looks after every animal on her family's farm. Let them out in the morning, give them food and water, then lead everyone home to bed before dark. Don't forget Isla's own breakfast and supper! The 📋 helper shows the way.</p>
+      <p class="new">New: grow crops, drive the tractor, sell your harvest at the farm shop, and explore the lower farm through the seasons.</p>
       <dl class="keys">
         <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd></div>
         <div><dt>Look</dt><dd>Mouse</dd></div>
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
         <div><dt>Pick up, feed, pat</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Helper</dt><dd><kbd>H</kbd> or 📋</dd></div>
+        <div><dt>Seeds</dt><dd><kbd>Q</kbd> to choose</dd></div>
+        <div><dt>Tractor</dt><dd><kbd>E</kbd> on or off · <kbd>T</kbd> tool</dd></div>
         <div><dt>Sound</dt><dd><kbd>M</kbd> or 🔊</dd></div>
       </dl>
-      <p class="touch-help">On a tablet, slide your left thumb to walk and your right thumb to look.</p>
+      <p class="touch-help">On a tablet or phone, slide your left thumb to walk and your right thumb to look. Tap the seed button to choose seeds, and Tool to change the tractor's tool.</p>
       <button class="go" id="playBtn" type="button" disabled>Loading</button>
       <button class="plain-btn" id="newBtn" type="button" hidden>Start a new farm</button>
       <p class="note">Earn up to 5 ★ each day. Your farm saves by itself in this browser.</p>

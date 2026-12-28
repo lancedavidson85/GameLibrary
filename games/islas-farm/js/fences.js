@@ -1,6 +1,6 @@
 /* Fences, gates and name signs. */
 import { THREE, Builder } from "./kit.js";
-import { EDGE, FIELDS } from "./layout.js";
+import { EDGE, FIELDS, SOUTH } from "./layout.js";
 
 const WOOD = "#a9744a", WOOD_DARK = "#7f5434", WHITE = "#fffaf0", GATE_W = 4;
 
@@ -20,8 +20,8 @@ export function fenceRun(b, solids, ax, az, bx, bz, color, high, rails) {
 }
 
 export function fences(scene, world) {
-  const outer = new Builder(), E = EDGE;
-  for (const [ax, az, bx, bz] of [[-E, -E, E, -E], [-E, E, E, E], [-E, -E, -E, E], [E, -E, E, E]]) {
+  const outer = new Builder(), E = EDGE, S = SOUTH;
+  for (const [ax, az, bx, bz] of [[-E, -E, E, -E], [-E, S, E, S], [-E, -E, -E, S], [E, -E, E, S]]) {
     fenceRun(outer, world.solids, ax, az, bx, bz, WHITE, 1.35, 3);
   }
   scene.add(outer.mesh());

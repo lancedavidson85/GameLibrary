@@ -1,5 +1,5 @@
 /* Isla: her model, walk cycle and movement. She faces +z when her turn is 0. */
-import { THREE, Builder, angleDiff } from "./kit.js";
+import { THREE, Builder, angleDiff, unseason } from "./kit.js";
 
 const SKIN = "#f2c09a", HAIR = "#7a4424", SHIRT = "#ffd23f", DENIM = "#3f7fd0", DENIM_DARK = "#3268b0", BOOT = "#e8483f", STRAW = "#f0cf7a", RIBBON = "#ff6f91";
 const SPEED = 7.8, LEAP = 6.6, GRAVITY = 20;
@@ -11,8 +11,7 @@ function limb(parent, x, y, z, draw) {
 }
 
 export class Isla {
-  /* model is an optional glTF model from models.js. Without it, Isla is built from simple shapes. */
-  constructor(x, z, model = null) {
+  constructor(x, z) {
     this.x = x; this.z = z; this.vx = this.vz = 0; this.turn = Math.PI; this.speed = 0; this.stride = 0; this.time = 0; this.reach = 0; this.y = this.vy = 0;
     this.root = new THREE.Group();
     const body = this.body = new THREE.Group(); this.root.add(body);
@@ -56,35 +55,8 @@ export class Isla {
     this.hand = new THREE.Group();
     this.hand.position.set(0, .8, .46);
     body.add(this.hand);
-    if (model) this.useModel(model);
+    unseason(this.root);
     this.place();
-  }
-
-  /* Swap the built-in shapes for a glTF model. Carried things go in the model's hand bone if it has one. */
-  useModel(model) {
-    const { object, rig, hand } = model.create();
-    for (const part of this.body.children) if (part !== this.hand) part.visible = false;
-    this.root.add(object);
-    this.model = object; this.rig = rig; this.walkSpeed = model.cfg.walkSpeed || 2.2; this.runSpeed = model.cfg.runSpeed || 5.5;
-    if (hand) {
-      hand.add(this.hand);
-      this.hand.position.set(...(model.cfg.handOffset || [0, 0, 0]));
-      /* Undo the model's scale so carried things stay their normal size. */
-      this.root.updateMatrixWorld(true);
-      const s = hand.getWorldScale(new THREE.Vector3()).x || 1;
-      this.hand.scale.setScalar(1 / s);
-    }
-  }
-
-  /* Pick the animation that matches what Isla is doing, and play walks at the speed she moves. */
-  animate(dt) {
-    const r = this.rig, moving = this.speed > .4;
-    if (this.airborne) r.play("jump", 1, .12);
-    else if (this.holding) r.play(moving ? "carry" : "carryIdle", moving ? this.speed / this.walkSpeed : 1);
-    else if (this.speed > SPEED * .62 && r.has("run")) r.play("run", this.speed / this.runSpeed);
-    else if (moving) r.play("walk", Math.min(2.2, this.speed / this.walkSpeed));
-    else r.play("idle");
-    r.update(dt);
   }
 
   place() { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.turn; }
@@ -93,7 +65,7 @@ export class Isla {
   /* Something carried in both hands, or nothing. */
   hold(mesh) {
     this.hand.clear();
-    if (mesh) this.hand.add(mesh);
+    if (mesh) this.hand.add(unseason(mesh));
     this.holding = !!mesh;
   }
 
@@ -120,8 +92,22 @@ export class Isla {
     this.pose(dt);
     this.place();
   }
+  /* Sitting on the tractor seat, hands on the wheel. */
+  seat(dt, bump = 0) {
+    this.time += dt;
+    this.legs[0].rotation.set(-1.45, 0, -.08);
+    this.legs[1].rotation.set(-1.45, 0, .08);
+    this.arms[0].rotation.set(-1.15, 0, .2);
+    this.arms[1].rotation.set(-1.15, 0, -.2);
+    this.body.position.y = bump;
+    this.body.rotation.x = 0;
+    this.head.rotation.set(-.05, 0, Math.sin(this.time * 1.3) * .03);
+    this.plaits[0].rotation.set(.2, 0, -.12);
+    this.plaits[1].rotation.set(.2, 0, .12);
+    this.eyes.scale.y = this.time % 3.7 < .12 ? .1 : 1;
+  }
+
   pose(dt) {
-    if (this.rig) { this.animate(dt); return; }
     const k = Math.min(1, this.speed / SPEED * 1.8), fast = Math.min(1, this.speed / SPEED);
     if (!this.airborne) this.stride += dt * this.speed * (2.5 - fast * .7);
     const s = Math.sin(this.stride), swing = k * (.6 + fast * .45), idle = Math.sin(this.time * 2) * (1 - k);

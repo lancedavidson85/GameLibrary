@@ -37,6 +37,7 @@ export function sky(scene, world, rand) {
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 130 });
   scene.add(soft, sun, sun.target);
   world.sun = sun;
+  world.hemi = soft;
 
   /* Stars come out at night. */
   const dots = [];
@@ -57,24 +58,10 @@ export function sky(scene, world, rand) {
   const lantern = new THREE.PointLight("#ffc46b", 0, 16, 1.4);
   scene.add(lantern);
 
-  /* A soft glowing sun in the sky, which follows the sunlight round the day. */
-  const glowCanvas = document.createElement("canvas"), gs = glowCanvas.width = glowCanvas.height = 128, gc = glowCanvas.getContext("2d");
-  const grad = gc.createRadialGradient(gs / 2, gs / 2, 0, gs / 2, gs / 2, gs / 2);
-  grad.addColorStop(0, "rgba(255,255,245,1)"); grad.addColorStop(.12, "rgba(255,250,220,1)"); grad.addColorStop(.2, "rgba(255,236,180,.55)");
-  grad.addColorStop(.5, "rgba(255,220,150,.15)"); grad.addColorStop(1, "rgba(255,210,140,0)");
-  gc.fillStyle = grad; gc.fillRect(0, 0, gs, gs);
-  const glowMap = new THREE.CanvasTexture(glowCanvas);
-  glowMap.colorSpace = THREE.SRGBColorSpace;
-  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
-  sunGlow.scale.setScalar(70);
-  sunGlow.renderOrder = -1;
-  scene.add(sunGlow);
-  const sunDir = new THREE.Vector3();
-
   const puff = new Builder().ball("#ffffff", 5, 0, 0, 0, { sy: .6 }).ball("#ffffff", 4, 5, -.4, .5, { sy: .55 })
     .ball("#ffffff", 3.6, -4.8, -.5, -.4, { sy: .55 }).ball("#ffffff", 3.2, 1.5, 1.8, 0, { sy: .7 }).geometry();
   const fluff = new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#9fb8c8", emissiveIntensity: .45, fog: false });
-  const clouds = Array.from({ length: 12 }, () => {
+  const clouds = Array.from({ length: 30 }, () => {
     const m = new THREE.Mesh(puff, fluff);
     m.position.set((rand() - .5) * 300, 48 + rand() * 24, (rand() - .5) * 300);
     m.scale.setScalar(.8 + rand() * 1.1);
@@ -83,27 +70,37 @@ export function sky(scene, world, rand) {
   });
 
   let paintTime = 0, at = -1, sunX = 24, sunY = 52, sunZ = 26;
+  const grey = new THREE.Color(), snowSky = new THREE.Color("#dfe8f2");
   world.now = { low, high, night: 0 };
-  world.light = t => {
-    if (Math.abs(t - at) < .0005) return;
+  /* world.weather, when there is one, greys the sky and dims the sun under cloud. force repaints even if the time has not moved. */
+  world.light = (t, force) => {
+    if (!force && Math.abs(t - at) < .0005) return;
     at = t;
+    const w = world.weather || { cover: 0, winter: 0 }, cover = w.cover;
     blend(t, "low", low);
     blend(t, "high", high);
+    for (const col of [low, high]) {
+      const l = col.r * .3 + col.g * .59 + col.b * .11;
+      col.lerp(grey.setRGB(l, l, l * 1.04), cover * .62).lerp(snowSky, w.winter * .15 * (1 - cover));
+    }
     for (let i = 0; i < p.count; i++) {
       c.copy(low).lerp(high, Math.min(1, Math.max(0, p.getY(i) / 150)));
       colors.setXYZ(i, c.r, c.g, c.b);
     }
     colors.needsUpdate = true;
     blend(t, "fog", scene.fog.color);
+    scene.fog.color.lerp(grey.setRGB(.62, .66, .7).multiplyScalar(1 - blend(t, "night") * .7), cover * .6);
     blend(t, "sun", sun.color);
-    sun.intensity = blend(t, "sunI");
+    sun.intensity = blend(t, "sunI") * (1 - cover * .72);
     blend(t, "sky", soft.color);
     blend(t, "ground", soft.groundColor);
-    soft.intensity = blend(t, "hemi");
+    soft.intensity = world.hemiBase = blend(t, "hemi") * (1 - cover * .2);
     blend(t, "cloud", fluff.emissive);
+    fluff.emissive.multiplyScalar(1 - cover * .45);
+    fluff.color.setScalar(1 - cover * .45);
     const night = world.now.night = blend(t, "night");
-    starPaint.opacity = Math.max(0, night - .2) / .8;
-    moon.material.opacity = night;
+    starPaint.opacity = Math.max(0, night - .2) / .8 * (1 - cover);
+    moon.material.opacity = night * (1 - cover * .8);
     lantern.intensity = night * 26;
     /* The sun climbs in the east, crosses the south and sets in the west. At night the moon lights things from high up. */
     const arc = Math.min(1, t / .82) * Math.PI, moonK = Math.max(0, (night - .5) * 2);
@@ -117,14 +114,20 @@ export function sky(scene, world, rand) {
     paintTime -= dt;
     if (paintTime <= 0 && world.clock) { paintTime = .2; world.light(world.clock.t); }
     lantern.position.set(isla.x, 2.4, isla.z);
-    sunDir.set(sunX, Math.max(sunY, 6), sunZ).normalize().multiplyScalar(185);
-    sunGlow.position.set(isla.x + sunDir.x, sunDir.y, isla.z + sunDir.z);
-    sunGlow.material.opacity = Math.max(0, 1 - world.now.night * 1.6);
-    sunGlow.material.color.copy(sun.color);
-    for (const m of clouds) {
-      m.position.x += dt * 1.1;
-      if (m.position.x > 165) m.position.x = -165;
-    }
+    /* The sky, stars and moon travel with Isla, so the edge of the world is never in view. */
+    skyMesh.position.set(isla.x, 0, isla.z);
+    stars.position.copy(skyMesh.position);
+    moon.position.set(isla.x - 90, 120, isla.z - 120);
+    /* More clouds gather as the weather turns, and they hurry along in a storm. */
+    const cover = world.weather?.cover || 0, shown = 8 + Math.round(cover * 22), wind = 1.1 + cover * 3;
+    clouds.forEach((m, i) => {
+      m.visible = i < shown;
+      m.position.x += dt * wind;
+      if (m.position.x > isla.x + 165) m.position.x -= 330;
+      if (m.position.x < isla.x - 165) m.position.x += 330;
+      if (m.position.z > isla.z + 165) m.position.z -= 330;
+      if (m.position.z < isla.z - 165) m.position.z += 330;
+    });
     /* The shadow area follows Isla in whole steps, which stops shadow edges from shimmering. */
     const x = Math.round(isla.x / 4) * 4, z = Math.round(isla.z / 4) * 4;
     sun.target.position.set(x, 0, z);
