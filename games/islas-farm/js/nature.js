@@ -43,7 +43,7 @@ export function pond(scene, world, rand) {
     if (flower) b.blob("#ff9ec0", .2, POND.x + x, .22, POND.z + z).blob("#fff3b0", .09, POND.x + x, .38, POND.z + z);
   }
   scene.add(b.mesh());
-  world.solids.round(POND.x, POND.z, POND.rx - .1, POND.rz - .1);
+  world.pond = world.solids.round(POND.x, POND.z, POND.rx - .1, POND.rz - .1);
   sign(scene, world.solids, "Duck pond", 26, 7.5, -1.3);
 }
 

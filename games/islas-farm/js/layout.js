@@ -25,6 +25,16 @@ export const POND = { x: 39, z: 4, rx: 10, rz: 8.5 };
 export const HOUSE = { x: 0, z: 44, w: 13, d: 10 };
 export const STORE = { x: -51, z: 2, w: 12, d: 9 };
 export const PUMP = { x: 11, z: 9 };
+/* Feed crates in a row in front of the feed store, north to south. */
+export const CRATES = Array.from({ length: 6 }, (_, i) => ({ x: STORE.x + STORE.d / 2 + 1.5, z: STORE.z + 4.75 - i * 1.9 }));
+/* A water trough just inside each field gate. Ducks drink from the pond. */
+export const TROUGHS = [
+  { field: "pasture", x: -21, z: -19.5 },
+  { field: "paddock", x: 6.5, z: -23 },
+  { field: "sheepfield", x: 34, z: -19.5 },
+  { field: "chickenyard", x: -26, z: 27 },
+  { field: "pigyard", x: 38, z: 27.5 }
+];
 export const VEG = { x: 15.5, z: 44, w: 7, d: 12 };
 export const MUD = { x: 47, z: 38, rx: 6, rz: 4 };
 

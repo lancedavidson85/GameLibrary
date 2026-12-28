@@ -16,6 +16,7 @@
     <a class="round" href="../../" aria-label="Back to GameLibrary" title="Back to GameLibrary">📚</a>
     <button class="round" id="pauseBtn" type="button" aria-label="Pause" title="Pause (P)">❚❚</button>
     <button class="round help" id="helpBtn" type="button" aria-label="Helper" aria-expanded="false" aria-controls="helpPanel" title="Helper (H)">📋<span class="count" id="helpCount" aria-hidden="true"></span></button>
+    <span class="round carry" id="carry" role="img" hidden><img id="carryImg" alt=""></span>
     <button class="goal" id="goal" type="button" title="Helper (H)"><span class="goal-arrow" id="goalArrow" aria-hidden="true"></span><span class="goal-text"><small>Next</small> <span id="goalText"></span></span><span class="goal-dist" id="goalDist"></span></button>
     <section class="panel" id="helpPanel" hidden aria-labelledby="helpTitle">
       <div class="panel-top">
@@ -41,17 +42,17 @@
   <section class="sheet" id="start" aria-labelledby="startTitle">
     <div class="card">
       <h1 id="startTitle">Isla's Farm</h1>
-      <p>Isla looks after every animal on her family's farm. Have a good look round before they arrive!</p>
+      <p>Isla looks after every animal on her family's farm. Feed every animal its favourite food and fill the water troughs. The 📋 helper shows the way.</p>
       <dl class="keys">
         <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd></div>
         <div><dt>Look</dt><dd>Mouse</dd></div>
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
-        <div><dt>Do things</dt><dd><kbd>E</kbd></dd></div>
+        <div><dt>Pick up, feed, pat</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Helper</dt><dd><kbd>H</kbd> or 📋</dd></div>
       </dl>
       <p class="touch-help">On a tablet, slide your left thumb to walk and your right thumb to look.</p>
       <button class="go" id="playBtn" type="button" disabled>Loading</button>
-      <p class="note">Still being built: this is stage 1 of 4.</p>
+      <p class="note">Still being built: this is stage 2 of 4. Day and night come next.</p>
     </div>
   </section>
 

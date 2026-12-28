@@ -11,7 +11,7 @@ import { pond, trees, tufts } from "./nature.js";
 
 export function buildWorld(scene) {
   /* things are what Isla can use, and tick holds everything that moves. */
-  const world = { solids: new Solids(), gates: [], homes: [], things: [], tick: [] }, rand = seeded(12), props = new Builder();
+  const world = { solids: new Solids(), gates: [], homes: [], things: [], tick: [], say: () => {} }, rand = seeded(12), props = new Builder();
   world.groundArt = ground(scene, rand);
   sky(scene, world, rand);
   fences(scene, world);

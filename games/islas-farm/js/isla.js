@@ -52,12 +52,22 @@ export class Isla {
       .ball(HAIR, .075, side * .02, -.04, 0).ball(HAIR, .068, side * .03, -.13, 0).ball(HAIR, .06, side * .035, -.21, 0)
       .ball(RIBBON, .045, side * .035, -.265, 0).ball(HAIR, .045, side * .035, -.31, 0, { sy: 1.3 }));
     this.plaits = [plait(-1), plait(1)];
+    this.hand = new THREE.Group();
+    this.hand.position.set(0, .8, .46);
+    body.add(this.hand);
     this.place();
   }
 
   place() { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.turn; }
 
   /* wish is the wanted direction in world space, at most 1 long. */
+  /* Something carried in both hands, or nothing. */
+  hold(mesh) {
+    this.hand.clear();
+    if (mesh) this.hand.add(mesh);
+    this.holding = !!mesh;
+  }
+
   get airborne() { return this.y > 0 || this.vy > 0; }
 
   jump() { if (!this.airborne) this.vy = LEAP; }
@@ -92,6 +102,11 @@ export class Isla {
     this.arms[0].rotation.set(-s * swing * .9, 0, -.12 - fast * .15 - idle * .02);
     this.arms[1].rotation.set(s * swing * .9 - reach, 0, .12 + fast * .15 + idle * .02);
     if (this.airborne) { this.arms[0].rotation.set(-.4, 0, -1.1); this.arms[1].rotation.set(-.4 - reach, 0, 1.1); }
+    if (this.holding) {
+      const lift = -1.05 - reach * .4 + s * swing * .08;
+      this.arms[0].rotation.set(lift, 0, .32);
+      this.arms[1].rotation.set(lift, 0, -.32);
+    }
     this.body.position.y = this.airborne ? 0 : Math.abs(Math.cos(this.stride)) * k * (.04 + fast * .05);
     this.body.rotation.x = fast * .16;
     this.head.rotation.set(-fast * .1 + idle * .02, 0, s * k * .03);

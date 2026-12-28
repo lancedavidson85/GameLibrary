@@ -21,7 +21,8 @@ export class Solids {
     return b;
   }
 
-  resolve(x, z, r) {
+  /* skip lets one shape be passed through, such as the pond for ducks. */
+  resolve(x, z, r, skip) {
     for (let pass = 0; pass < 2; pass++) {
       for (const b of this.boxes) {
         if (!b.on || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue;
@@ -36,6 +37,7 @@ export class Solids {
         else z = b.z1 + r;
       }
       for (const c of this.rounds) {
+        if (c === skip) continue;
         const dx = x - c.x, dz = z - c.z, k = Math.hypot(dx / (c.rx + r), dz / (c.rz + r));
         if (k >= 1) continue;
         if (k < 1e-5) { x = c.x + c.rx + r; continue; }

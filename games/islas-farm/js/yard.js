@@ -82,7 +82,7 @@ export function pump(scene, world) {
   world.solids.round(PUMP.x, PUMP.z, .6);
 
   let left = 0;
-  world.things.push({ x: PUMP.x, z: PUMP.z, r: 2.1, label: () => "pump some water", use: () => { left = 2; } });
+  world.things.push({ id: "pump", x: PUMP.x, z: PUMP.z, r: 2.1, label: () => "pump some water", use: () => { left = 2; } });
   world.tick.push(dt => {
     left = Math.max(0, left - dt);
     handle.rotation.z = left ? Math.sin(left * 9) * .4 : 0;
