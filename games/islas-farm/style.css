@@ -50,6 +50,32 @@ button, a { font: inherit; color: inherit; cursor: pointer; }
 .carry img { width: 36px; height: 36px; }
 .job-icon { flex: none; width: 30px; height: 30px; }
 .prompt { pointer-events: auto; position: absolute; left: 50%; bottom: max(8vh, 40px); transform: translateX(-50%); padding: 12px 24px; border: 0; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 21px; white-space: nowrap; }
+/* Clock, sound and first-day tips */
+.timebar { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(max(14px, env(safe-area-inset-top)) + 178px); display: flex; align-items: center; gap: 8px; }
+.clock { position: relative; display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 14px 11px; border-radius: 99px; background: var(--cream); font-size: 15px; white-space: nowrap; overflow: hidden; }
+.clock-text { overflow: hidden; text-overflow: ellipsis; }
+.clock-track { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, #ffe08a 0 62%, #ffb08a 62% 85%, #8a98d8 85%); overflow: hidden; }
+.clock-fill { display: block; height: 100%; width: 0; background: rgba(59, 42, 28, .55); }
+.round.small { width: 44px; height: 44px; font-size: 18px; }
+.coach { pointer-events: auto; position: absolute; left: 50%; bottom: calc(max(8vh, 40px) + 64px); transform: translateX(-50%); width: min(460px, calc(100% - 28px)); padding: 12px 18px 8px; border-radius: 22px; background: #2b4c7e; color: #fff; box-shadow: 0 8px 24px rgba(20, 40, 80, .3); }
+.coach small { color: #ffd23f; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.coach p { margin: 2px 0 4px; font-size: 17px; line-height: 1.4; }
+.coach kbd { font-size: 15px; }
+.plain-btn { display: inline-block; margin-top: 10px; padding: 6px 10px; border: 0; background: none; font-size: 16px; text-decoration: underline; }
+.coach .plain-btn { margin: 0; padding: 4px 0; font-size: 14px; color: #cfe0ff; }
+.job.later { opacity: .6; }
+.job.later::after { content: attr(data-later); flex: none; margin-left: auto; padding-left: 6px; font-size: 13px; color: #4a5a96; white-space: nowrap; }
+
+/* The night summary */
+.night { background: rgba(16, 24, 60, .6); }
+.stars { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; text-align: left; }
+.stars li { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: #fff; color: #8a7a62; }
+.stars li.got { color: var(--ink); background: #fff7d1; }
+.stars .star { font-size: 28px; line-height: 1; color: #c9b98f; }
+.stars .got .star { color: #ffb52e; }
+.card .night-note { font-size: 16px; }
+.card .total { color: #2f7d2f; }
+
 kbd { display: inline-block; min-width: 1.7em; margin: 0 2px; padding: 0 .4em; border-radius: 8px; background: #ffd23f; color: var(--ink); font: inherit; text-align: center; }
 
 .touch { position: fixed; inset: 0; pointer-events: none; }
@@ -77,6 +103,7 @@ h2 { font-size: 38px; margin-bottom: 18px; }
 .by-touch .touch-help { display: block; }
 .by-touch .keys { display: none; }
 .by-touch .prompt { bottom: 190px; }
+.by-touch .coach { bottom: 250px; }
 
 @media (max-width: 620px), (max-height: 520px) {
   .map { width: 112px; height: 112px; }
@@ -88,6 +115,8 @@ h2 { font-size: 38px; margin-bottom: 18px; }
   .goal-arrow::before { width: 15px; height: 18px; }
   .cheer { font-size: 18px; }
   .prompt { font-size: 17px; padding: 10px 18px; }
+  .timebar { top: calc(max(14px, env(safe-area-inset-top)) + 120px); }
+  .coach p { font-size: 15px; }
 }
 /* Narrow screens: the strip moves below the buttons. */
 @media (max-width: 620px) {
@@ -95,6 +124,12 @@ h2 { font-size: 38px; margin-bottom: 18px; }
   .goal { top: 136px; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); transform: none; max-width: none; padding-right: 14px; }
   .goal-text { flex: 1; }
   .panel { top: 190px; max-height: calc(100% - 204px); }
+  .timebar { top: 76px; right: auto; left: max(14px, env(safe-area-inset-left)); max-width: calc(100% - 150px); }
+  .clock { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .place, .cheer, .goal-arrow { transition: none; } }
-@media (max-height: 520px) { .by-touch .prompt { bottom: 20px; } }
+@media (max-height: 520px) {
+  .by-touch .prompt { bottom: 20px; }
+  .by-touch .coach { bottom: 76px; width: min(360px, calc(100% - 470px)); }
+}
+#pauseSound { display: block; margin: 12px auto 0; }

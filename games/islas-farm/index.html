@@ -28,6 +28,15 @@
       <p class="tip">Tap a job and the gold marker shows you where to go.</p>
     </section>
     <canvas class="map" id="map" width="176" height="176" aria-label="Map of the farm"></canvas>
+    <div class="timebar">
+      <p class="clock" id="clock" aria-live="off"><span id="clockIcon" aria-hidden="true">🌅</span><span class="clock-text" id="clockText">Day 1 · Morning</span><span class="clock-track" aria-hidden="true"><span class="clock-fill" id="clockFill"></span></span></p>
+      <button class="round small" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true" title="Sound on (M)">🔊</button>
+    </div>
+    <aside class="coach" id="coach" hidden aria-live="polite">
+      <small id="coachStep"></small>
+      <p id="coachText"></p>
+      <button class="plain-btn" id="coachSkip" type="button">Skip tips</button>
+    </aside>
     <p class="place" id="place" aria-live="polite"></p>
     <p class="cheer" id="cheer" aria-live="polite"></p>
     <button class="prompt" id="prompt" type="button" hidden></button>
@@ -42,17 +51,19 @@
   <section class="sheet" id="start" aria-labelledby="startTitle">
     <div class="card">
       <h1 id="startTitle">Isla's Farm</h1>
-      <p>Isla looks after every animal on her family's farm. Feed every animal its favourite food and fill the water troughs. The 📋 helper shows the way.</p>
+      <p>Isla looks after every animal on her family's farm. Let them out in the morning, give them food and water, then lead everyone home to bed before dark. Don't forget Isla's own breakfast and supper! The 📋 helper shows the way.</p>
       <dl class="keys">
         <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd></div>
         <div><dt>Look</dt><dd>Mouse</dd></div>
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
         <div><dt>Pick up, feed, pat</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Helper</dt><dd><kbd>H</kbd> or 📋</dd></div>
+        <div><dt>Sound</dt><dd><kbd>M</kbd> or 🔊</dd></div>
       </dl>
       <p class="touch-help">On a tablet, slide your left thumb to walk and your right thumb to look.</p>
       <button class="go" id="playBtn" type="button" disabled>Loading</button>
-      <p class="note">Still being built: this is stage 2 of 4. Day and night come next.</p>
+      <button class="plain-btn" id="newBtn" type="button" hidden>Start a new farm</button>
+      <p class="note">Earn up to 5 ★ each day. Your farm saves by itself in this browser.</p>
     </div>
   </section>
 
@@ -60,7 +71,19 @@
     <div class="card">
       <h2 id="pausedTitle">Paused</h2>
       <button class="go" id="resumeBtn" type="button">Keep playing</button>
+      <button class="plain-btn" id="pauseSound" type="button" aria-pressed="true">🔊 Sound is on</button>
       <a class="plain" href="../../">Back to the library</a>
+    </div>
+  </section>
+
+  <section class="sheet night" id="night" hidden aria-labelledby="nightTitle">
+    <div class="card">
+      <h2 id="nightTitle">Goodnight, Isla!</h2>
+      <p id="nightDay"></p>
+      <ol class="stars" id="nightStars"></ol>
+      <p class="night-note" id="nightNote"></p>
+      <p class="total" id="nightTotal"></p>
+      <button class="go" id="nextBtn" type="button">Start the next day</button>
     </div>
   </section>
 

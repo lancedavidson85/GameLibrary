@@ -99,6 +99,12 @@ export class Chores {
 
   get pumpSpot() { return { x: PUMP.x, z: PUMP.z, high: 3 }; }
 
+  /* A new day: empty troughs and empty hands. */
+  reset(full = []) {
+    this.troughs.forEach((t, i) => { t.full = t.top.visible = !!full[i]; });
+    this.set(null);
+  }
+
   set(id) {
     this.carry = id;
     if (id && !this.held.has(id)) this.held.set(id, basket(id));

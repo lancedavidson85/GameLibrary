@@ -62,6 +62,31 @@ const DRAW = {
   heart(c) {
     c.fillStyle = "#ff5f8a";
     c.beginPath(); c.moveTo(64, 112); c.bezierCurveTo(10, 72, 18, 20, 64, 42); c.bezierCurveTo(110, 20, 118, 72, 64, 112); c.fill();
+  },
+  sun(c) {
+    c.strokeStyle = "#ffb52e"; c.lineWidth = 9; c.lineCap = "round";
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); c.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56); c.stroke(); }
+    c.fillStyle = "#ffd23f"; c.beginPath(); c.arc(64, 64, 30, 0, 7); c.fill();
+  },
+  moon(c) {
+    c.fillStyle = "#ffd23f";
+    c.beginPath(); c.arc(60, 66, 42, 0, 7); c.fill();
+    c.globalCompositeOperation = "destination-out";
+    c.beginPath(); c.arc(84, 50, 36, 0, 7); c.fill();
+    c.globalCompositeOperation = "source-over";
+    c.fillStyle = "#6a7fc8"; c.font = "800 30px sans-serif";
+    c.fillText("z", 88, 98); c.font = "800 22px sans-serif"; c.fillText("z", 104, 78);
+  },
+  house(c) {
+    c.fillStyle = "#c8402f"; c.beginPath(); c.moveTo(14, 64); c.lineTo(64, 18); c.lineTo(114, 64); c.closePath(); c.fill();
+    c.fillStyle = "#f6d9a0"; c.fillRect(28, 60, 72, 52);
+    c.fillStyle = "#7f5434"; round(c, 52, 76, 24, 36, 8); c.fill();
+  },
+  star(c) {
+    c.fillStyle = "#ffd23f"; c.strokeStyle = "#e0a000"; c.lineWidth = 5; c.lineJoin = "round";
+    c.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 24 : 54, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); }
+    c.closePath(); c.fill(); c.stroke();
   }
 };
 function round(c, x, y, w, h, r) {
