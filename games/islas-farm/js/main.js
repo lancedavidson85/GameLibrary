@@ -3,7 +3,7 @@ import { THREE, angleDiff, clamp } from "./kit.js";
 import { START, PLACES } from "./layout.js";
 import { buildWorld } from "./world.js";
 import { Isla } from "./isla.js";
-import { Input } from "./input.js";
+import { Input, tap } from "./input.js";
 
 const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
@@ -149,7 +149,7 @@ function drawMap() {
 /* ---------- Loop ---------- */
 function step(dt) {
   const w = input.walk(), sin = Math.sin(cam.yaw), cos = Math.cos(cam.yaw);
-  isla.update(dt, { x: w.x * cos + w.y * sin, z: w.y * cos - w.x * sin }, input.run, world.solids);
+  isla.update(dt, { x: w.x * cos + w.y * sin, z: w.y * cos - w.x * sin }, world.solids);
   for (const t of world.tick) t(dt, isla);
   moveCamera(dt);
   findNear();
@@ -186,10 +186,10 @@ function pause() {
   $("resumeBtn").focus();
 }
 
-const input = new Input(view, { onUse: use, onPause: pause });
+const input = new Input(view, { onUse: use, onJump: () => isla.jump(), onPause: pause });
 $("playBtn").addEventListener("click", play);
 $("resumeBtn").addEventListener("click", play);
-$("pauseBtn").addEventListener("click", pause);
+tap($("pauseBtn"), pause);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 addEventListener("resize", resize);
 

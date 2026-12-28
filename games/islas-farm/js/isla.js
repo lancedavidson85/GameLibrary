@@ -2,7 +2,7 @@
 import { THREE, Builder, angleDiff } from "./kit.js";
 
 const SKIN = "#f2c09a", HAIR = "#7a4424", SHIRT = "#ffd23f", DENIM = "#3f7fd0", DENIM_DARK = "#3268b0", BOOT = "#e8483f", STRAW = "#f0cf7a", RIBBON = "#ff6f91";
-const WALK = 4.2, RUN = 7.8;
+const SPEED = 7.8, LEAP = 6.6, GRAVITY = 20;
 
 function limb(parent, x, y, z, draw) {
   const pivot = new THREE.Group(), b = new Builder();
@@ -12,7 +12,7 @@ function limb(parent, x, y, z, draw) {
 
 export class Isla {
   constructor(x, z) {
-    this.x = x; this.z = z; this.vx = this.vz = 0; this.turn = Math.PI; this.speed = 0; this.stride = 0; this.time = 0; this.reach = 0;
+    this.x = x; this.z = z; this.vx = this.vz = 0; this.turn = Math.PI; this.speed = 0; this.stride = 0; this.time = 0; this.reach = 0; this.y = this.vy = 0;
     this.root = new THREE.Group();
     const body = this.body = new THREE.Group(); this.root.add(body);
 
@@ -55,32 +55,44 @@ export class Isla {
     this.place();
   }
 
-  place() { this.root.position.set(this.x, 0, this.z); this.root.rotation.y = this.turn; }
+  place() { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.turn; }
 
   /* wish is the wanted direction in world space, at most 1 long. */
-  update(dt, wish, run, solids) {
+  get airborne() { return this.y > 0 || this.vy > 0; }
+
+  jump() { if (!this.airborne) this.vy = LEAP; }
+
+  update(dt, wish, solids) {
     this.time += dt;
-    const top = run ? RUN : WALK, grip = 1 - Math.exp(-dt * 10);
-    this.vx += (wish.x * top - this.vx) * grip; this.vz += (wish.z * top - this.vz) * grip;
+    /* Less grip in the air, so a jump carries her forward. */
+    const grip = 1 - Math.exp(-dt * (this.airborne ? 3 : 10));
+    this.vx += (wish.x * SPEED - this.vx) * grip; this.vz += (wish.z * SPEED - this.vz) * grip;
+    if (this.airborne) {
+      this.vy -= GRAVITY * dt;
+      this.y += this.vy * dt;
+      if (this.y <= 0) this.y = this.vy = 0;
+    }
     const ox = this.x, oz = this.z;
     const spot = solids.resolve(this.x + this.vx * dt, this.z + this.vz * dt, .38);
     this.x = spot.x; this.z = spot.z;
     const moved = Math.hypot(this.x - ox, this.z - oz) / Math.max(dt, .001);
-    this.speed += (Math.min(moved, RUN) - this.speed) * (1 - Math.exp(-dt * 12));
+    this.speed += (Math.min(moved, SPEED) - this.speed) * (1 - Math.exp(-dt * 12));
     if (Math.hypot(wish.x, wish.z) > .1) this.turn += angleDiff(this.turn, Math.atan2(wish.x, wish.z)) * (1 - Math.exp(-dt * 12));
     this.pose(dt);
     this.place();
   }
   pose(dt) {
-    const k = Math.min(1, this.speed / WALK), fast = Math.max(0, (this.speed - WALK) / (RUN - WALK));
-    this.stride += dt * this.speed * (2.5 - fast * .7);
+    const k = Math.min(1, this.speed / SPEED * 1.8), fast = Math.min(1, this.speed / SPEED);
+    if (!this.airborne) this.stride += dt * this.speed * (2.5 - fast * .7);
     const s = Math.sin(this.stride), swing = k * (.6 + fast * .45), idle = Math.sin(this.time * 2) * (1 - k);
     this.legs[0].rotation.x = s * swing; this.legs[1].rotation.x = -s * swing;
+    if (this.airborne) { this.legs[0].rotation.x = .55; this.legs[1].rotation.x = -.35; }
     this.reach = Math.max(0, this.reach - dt * 2.5);
     const reach = Math.sin(Math.min(1, this.reach) * Math.PI) * 1.5;
     this.arms[0].rotation.set(-s * swing * .9, 0, -.12 - fast * .15 - idle * .02);
     this.arms[1].rotation.set(s * swing * .9 - reach, 0, .12 + fast * .15 + idle * .02);
-    this.body.position.y = Math.abs(Math.cos(this.stride)) * k * (.04 + fast * .05);
+    if (this.airborne) { this.arms[0].rotation.set(-.4, 0, -1.1); this.arms[1].rotation.set(-.4 - reach, 0, 1.1); }
+    this.body.position.y = this.airborne ? 0 : Math.abs(Math.cos(this.stride)) * k * (.04 + fast * .05);
     this.body.rotation.x = fast * .16;
     this.head.rotation.set(-fast * .1 + idle * .02, 0, s * k * .03);
     const flap = .1 + k * .12 + fast * .5 + Math.abs(s) * k * .1;

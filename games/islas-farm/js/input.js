@@ -1,22 +1,33 @@
-/* Keyboard, mouse and touch, boiled down to: where to walk, how far to look, and whether to run or use something. */
+/* Keyboard, mouse and touch, boiled down to: where to walk, how far to look, and whether to jump or use something. */
 const MOVES = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const $ = id => document.getElementById(id);
 
+/* Phones hold back "click" while another finger is down, so answer the moment a finger lands. Keyboard presses still come through click. */
+export function tap(button, act) {
+  button.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    act();
+  });
+  button.addEventListener("click", e => { if (e.detail === 0) act(); });
+}
+
 export class Input {
-  constructor(view, { onUse, onPause }) {
+  constructor(view, { onUse, onJump, onPause }) {
     this.view = view;
     this.keys = new Set();
     this.lookX = this.lookY = this.zoom = 0;
     this.sinceLook = 9;
     this.stick = { id: null, x: 0, y: 0 };
     this.looker = null;
-    this.runOn = this.active = this.touch = false;
+    this.active = this.touch = false;
 
     addEventListener("keydown", e => {
       if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "KeyP" || e.code === "Escape") { onPause(); return; }
-      if (MOVES[e.code]) e.preventDefault();
+      if (MOVES[e.code] || e.code === "Space") e.preventDefault();
       if (e.code === "KeyE" && !e.repeat) onUse();
+      if (e.code === "Space" && !e.repeat) onJump();
       this.keys.add(e.code);
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
@@ -33,12 +44,17 @@ export class Input {
     }, { passive: false });
     view.addEventListener("contextmenu", e => e.preventDefault());
 
-    $("useBtn").addEventListener("click", onUse);
-    $("prompt").addEventListener("click", onUse);
-    $("runBtn").addEventListener("click", () => {
-      this.runOn = !this.runOn;
-      $("runBtn").setAttribute("aria-pressed", String(this.runOn));
-    });
+    tap($("useBtn"), onUse);
+    tap($("prompt"), onUse);
+    tap($("jumpBtn"), onJump);
+    /* Stop double taps and pinches from zooming the page during play. */
+    let lastTap = 0;
+    document.addEventListener("touchend", e => {
+      const now = e.timeStamp;
+      if (now - lastTap < 350 && !e.target.closest(".sheet")) e.preventDefault();
+      lastTap = now;
+    }, { passive: false });
+    for (const g of ["gesturestart", "gesturechange", "dblclick"]) document.addEventListener(g, e => e.preventDefault(), { passive: false });
     if (matchMedia("(pointer: coarse)").matches) this.useTouch();
     addEventListener("pointerdown", e => { if (e.pointerType === "touch") this.useTouch(); }, { capture: true });
   }
@@ -135,8 +151,6 @@ export class Input {
     const d = Math.hypot(x, y);
     return d > 1 ? { x: x / d, y: y / d } : { x, y };
   }
-
-  get run() { return this.runOn || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"); }
 
   takeLook(dt) {
     this.sinceLook += dt;
