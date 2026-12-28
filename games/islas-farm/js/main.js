@@ -14,16 +14,20 @@ import { House } from "./house.js";
 import { Sound } from "./sound.js";
 import { Coach } from "./coach.js";
 import { loadGame, saveGame, clearGame } from "./save.js";
+import { loadModels } from "./models.js";
 
 const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 480);
-const world = buildWorld(scene), isla = new Isla(START.x, START.z), clock = world.clock = new Clock();
+/* Optional glTF models (see models/README.md). Falls back to the built-in models if none are set up. */
+const models = await loadModels();
+const world = buildWorld(scene), isla = new Isla(START.x, START.z, models.isla), clock = world.clock = new Clock();
 scene.add(isla.root);
-const chores = new Chores(scene, world, isla), herd = new Herd(scene, world, chores, clock), house = new House(), sound = new Sound();
+const chores = new Chores(scene, world, isla), herd = new Herd(scene, world, chores, clock, models), house = new House(), sound = new Sound();
 world.tick.push((dt, isla) => herd.tick(dt, isla));
+models.placeProps(scene, world.solids);
 
 /* The spot outside the farmhouse's front door, and a stand-in for Isla on the farm while she is indoors. */
 const FARM_DOOR = { x: 0, z: 36.4, high: 4.4 }, outside = { x: FARM_DOOR.x, z: FARM_DOOR.z, y: 0, speed: 0, turn: 0 };

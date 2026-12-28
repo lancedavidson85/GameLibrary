@@ -154,7 +154,7 @@ const inPond = (x, z, e) => ((x - POND.x) / e.rx) ** 2 + ((z - POND.z) / e.rz) *
 const inside = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 
 class Animal {
-  constructor(kind, name, look, x, z, rand) {
+  constructor(kind, name, look, x, z, rand, model = null) {
     const K = KINDS[kind], M = MODELS[kind];
     Object.assign(this, { kind, name, K, x, z, rand, turn: rand() * 6.3, speed: 0, phase: rand() * 6, time: rand() * 9, hungry: true, heart: 0, state: "idle", wait: rand() * 3, nod: 0 });
     /* where is "home" or "out". path is a list of spots to walk through, such as in through the door. */
@@ -185,6 +185,27 @@ class Animal {
     const size = kind === "chicken" || kind === "duck" ? .62 : .85;
     this.sprite.scale.set(size, size, 1);
     this.root.add(this.sprite);
+    if (model) {
+      /* A glTF model replaces the built-in body, head and legs, which stay hidden. */
+      const { object, rig } = model.create();
+      for (const part of this.root.children) if (part !== this.sprite) part.visible = false;
+      this.root.add(object);
+      this.rig = rig; this.walkSpeed = model.cfg.walkSpeed || K.walk;
+      if (model.cfg.bubble) K.high = model.cfg.bubble;
+    }
+  }
+
+  /* With a glTF model, choose the clip that fits what the animal is doing. */
+  animate(dt, swim, sleep, munch) {
+    const r = this.rig, K = this.K;
+    if (sleep) r.play("sleep", 1, .6);
+    else if (munch) r.play("eat");
+    else if (this.state === "happy") r.play("happy");
+    else if (swim && this.speed > .1) r.play("swim", Math.max(.5, this.speed / this.walkSpeed));
+    else if (this.speed > K.walk * 1.4 && r.has("run")) r.play("run", this.speed / K.come);
+    else if (this.speed > .1) r.play("walk", Math.min(2.5, Math.max(.4, this.speed / this.walkSpeed)));
+    else r.play(swim && r.has("swim") ? "swim" : "idle", swim ? .4 : 1);
+    r.update(dt);
   }
 
   get swimming() { return this.kind === "duck" && inPond(this.x, this.z, SWIM); }
@@ -315,25 +336,27 @@ class Animal {
     const K = this.K, moving = Math.min(1, this.speed / K.walk), swim = this.swimming, sleep = this.asleep;
     this.phase += dt * this.speed * K.step;
     const s = Math.sin(this.phase), swing = .5 * Math.min(1, moving);
-    this.legs.forEach((leg, i) => {
+    const munching = this.state === "eat" || (this.state === "idle" && this.grazing);
+    if (this.rig) this.animate(dt, swim, sleep, munching);
+    if (!this.rig) this.legs.forEach((leg, i) => {
       leg.visible = !swim && !sleep;
       leg.rotation.x = (i === 0 || i === 3 ? s : -s) * swing;
     });
     let nod = Math.sin(this.phase) * .06 * moving;
-    const munch = this.state === "eat" || (this.state === "idle" && this.grazing);
-    if (munch) nod = K.peck ? K.graze * Math.max(0, Math.sin(this.time * 6)) ** 4 : K.graze + Math.sin(this.time * 5) * .06;
+    if (munching) nod = K.peck ? K.graze * Math.max(0, Math.sin(this.time * 6)) ** 4 : K.graze + Math.sin(this.time * 5) * .06;
     if (this.state === "happy" || this.state === "come" || this.state === "follow") nod = -.15;
     if (sleep) nod = K.peck ? .25 : .55;
     this.nod += (nod - this.nod) * (1 - Math.exp(-dt * (K.peck ? 18 : 5)));
     this.head.rotation.x = this.nod;
     /* Birds waddle; ducks bob on the water. */
     let y = 0;
-    if (K.peck && !swim) this.root.rotation.z = Math.sin(this.phase) * .12 * moving;
+    if (K.peck && !swim && !this.rig) this.root.rotation.z = Math.sin(this.phase) * .12 * moving;
     else this.root.rotation.z = 0;
     if (swim) y = -.12 + Math.sin(this.time * 2.2) * .025;
-    else if (!K.peck) y = Math.abs(Math.cos(this.phase)) * .04 * moving;
-    if (this.state === "happy" && this.wait > .8) y += Math.abs(Math.sin(this.time * 9)) * .18;
-    if (sleep && !swim) y = -this.rest + Math.sin(this.time * 1.4) * .015;
+    else if (!K.peck && !this.rig) y = Math.abs(Math.cos(this.phase)) * .04 * moving;
+    if (this.state === "happy" && this.wait > .8 && !this.rig?.has("happy")) y += Math.abs(Math.sin(this.time * 9)) * .18;
+    if (sleep && !swim && this.rig?.has("sleep")) y = 0;
+    else if (sleep && !swim) y = -this.rest + Math.sin(this.time * 1.4) * .015;
     this.root.position.set(this.x, y, this.z);
     this.root.rotation.y = this.turn;
     /* A thought bubble shows what a hungry animal wants; a heart shows a happy one. */
@@ -346,7 +369,7 @@ class Animal {
 }
 
 export class Herd {
-  constructor(scene, world, chores, clock) {
+  constructor(scene, world, chores, clock, models = null) {
     this.world = world;
     this.chores = chores;
     this.clock = clock;
@@ -370,7 +393,7 @@ export class Herd {
         z = f.z1 - 6 - (i * 0.61 % 1) * Math.min(14, f.z1 - f.z0 - 12);
         if (K.field === "chickenyard" || K.field === "pigyard") z = f.z0 + 6 + (i * 0.61 % 1) * 12;
       }
-      const a = new Animal(kind, name, look, x, z, rand);
+      const a = new Animal(kind, name, look, x, z, rand, models?.animal(kind, name));
       a.home = world.homes.find(h => h.id === HOME_OF[kind]);
       /* A sleeping spot of its own, in rows across the floor. */
       const n = ANIMALS.filter(x => x[0] === kind).length, cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);

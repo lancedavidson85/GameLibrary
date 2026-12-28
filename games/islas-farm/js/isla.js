@@ -11,7 +11,8 @@ function limb(parent, x, y, z, draw) {
 }
 
 export class Isla {
-  constructor(x, z) {
+  /* model is an optional glTF model from models.js. Without it, Isla is built from simple shapes. */
+  constructor(x, z, model = null) {
     this.x = x; this.z = z; this.vx = this.vz = 0; this.turn = Math.PI; this.speed = 0; this.stride = 0; this.time = 0; this.reach = 0; this.y = this.vy = 0;
     this.root = new THREE.Group();
     const body = this.body = new THREE.Group(); this.root.add(body);
@@ -55,7 +56,35 @@ export class Isla {
     this.hand = new THREE.Group();
     this.hand.position.set(0, .8, .46);
     body.add(this.hand);
+    if (model) this.useModel(model);
     this.place();
+  }
+
+  /* Swap the built-in shapes for a glTF model. Carried things go in the model's hand bone if it has one. */
+  useModel(model) {
+    const { object, rig, hand } = model.create();
+    for (const part of this.body.children) if (part !== this.hand) part.visible = false;
+    this.root.add(object);
+    this.model = object; this.rig = rig; this.walkSpeed = model.cfg.walkSpeed || 2.2; this.runSpeed = model.cfg.runSpeed || 5.5;
+    if (hand) {
+      hand.add(this.hand);
+      this.hand.position.set(...(model.cfg.handOffset || [0, 0, 0]));
+      /* Undo the model's scale so carried things stay their normal size. */
+      this.root.updateMatrixWorld(true);
+      const s = hand.getWorldScale(new THREE.Vector3()).x || 1;
+      this.hand.scale.setScalar(1 / s);
+    }
+  }
+
+  /* Pick the animation that matches what Isla is doing, and play walks at the speed she moves. */
+  animate(dt) {
+    const r = this.rig, moving = this.speed > .4;
+    if (this.airborne) r.play("jump", 1, .12);
+    else if (this.holding) r.play(moving ? "carry" : "carryIdle", moving ? this.speed / this.walkSpeed : 1);
+    else if (this.speed > SPEED * .62 && r.has("run")) r.play("run", this.speed / this.runSpeed);
+    else if (moving) r.play("walk", Math.min(2.2, this.speed / this.walkSpeed));
+    else r.play("idle");
+    r.update(dt);
   }
 
   place() { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.turn; }
@@ -92,6 +121,7 @@ export class Isla {
     this.place();
   }
   pose(dt) {
+    if (this.rig) { this.animate(dt); return; }
     const k = Math.min(1, this.speed / SPEED * 1.8), fast = Math.min(1, this.speed / SPEED);
     if (!this.airborne) this.stride += dt * this.speed * (2.5 - fast * .7);
     const s = Math.sin(this.stride), swing = k * (.6 + fast * .45), idle = Math.sin(this.time * 2) * (1 - k);

@@ -1,0 +1,25 @@
+{
+  "isla": {
+    "file": "isla.glb",
+    "height": 1.75,
+    "turn": 0,
+    "walkSpeed": 2.2,
+    "runSpeed": 5.5,
+    "hand": "RightHand",
+    "handOffset": [0, 0, 0.1],
+    "clips": { "idle": "Idle", "walk": "Walk", "run": "Run", "jump": "Jump", "carry": "CarryWalk", "carryIdle": "CarryIdle" }
+  },
+  "animals": {
+    "horse":   { "file": "horse.glb",   "height": 2.3, "bubble": 2.95, "clips": { "idle": "Idle", "walk": "Walk", "run": "Gallop", "eat": "Eat", "sleep": "Lie" } },
+    "Star":    { "file": "horse-star.glb", "height": 2.3 },
+    "cow":     { "file": "cow.glb",     "height": 2.0 },
+    "sheep":   { "file": "sheep.glb",   "height": 1.3 },
+    "pig":     { "file": "pig.glb",     "height": 1.1 },
+    "chicken": { "file": "chicken.glb", "height": 0.65 },
+    "duck":    { "file": "duck.glb",    "height": 0.6, "enabled": false }
+  },
+  "props": [
+    { "file": "tractor.glb", "height": 2.6, "x": -12, "z": 18, "rotate": 1.57, "solid": 2.2 },
+    { "file": "haybale.glb", "scale": 1, "x": 6, "z": 12, "solid": 0.8 }
+  ]
+}
