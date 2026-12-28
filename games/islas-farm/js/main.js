@@ -5,6 +5,9 @@ import { buildWorld } from "./world.js";
 import { Isla } from "./isla.js";
 import { Input, tap } from "./input.js";
 import { Helper } from "./helper.js";
+import { Chores } from "./chores.js";
+import { Herd } from "./animals.js";
+import { dailyJobs } from "./jobs.js";
 
 const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
@@ -13,10 +16,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 480);
 const world = buildWorld(scene), isla = new Isla(START.x, START.z);
 scene.add(isla.root);
-const helper = new Helper(scene, world);
+const chores = new Chores(scene, world, isla), herd = new Herd(scene, world, chores);
+world.tick.push((dt, isla) => herd.tick(dt, isla));
+const helper = new Helper(scene, dailyJobs(herd, chores), { finished: "Everyone's fed and watered! Day and night come next." });
+world.say = (text, kind) => helper.cheer(text, kind);
 
 const cam = { yaw: 0, pitch: .32, want: 7, dist: 7 }, focus = new THREE.Vector3(START.x, 1.35, START.z);
-let playing = false, started = false, near = null, place = "", placeTime = 0, last = 0, mapTime = 0;
+let playing = false, started = false, near = null, shown = "", place = "", placeTime = 0, last = 0, mapTime = 0;
 
 /* ---------- Picture quality steps down by itself on slower computers. ---------- */
 const quality = { ratio: Math.min(devicePixelRatio || 1, 1.75), time: 0, frames: 0, warm: 0 };
@@ -66,17 +72,20 @@ function moveCamera(dt) {
 function use() {
   if (!playing || !near) return;
   isla.reach = 1;
-  helper.note("used", near.label());
   near.use();
+  near = null;
+  findNear();
   showPrompt();
 }
 function findNear() {
   let best = null, close = Infinity;
   for (const t of world.things) {
-    const d = Math.hypot(t.x - isla.x, t.z - isla.z);
-    if (d < t.r && d < close) { best = t; close = d; }
+    const d = Math.hypot(t.x - isla.x, t.z - isla.z), score = d - (t.keen?.() ? 3 : 0);
+    if (d < t.r && score < close && t.label()) { best = t; close = score; }
   }
-  if (best === near) return;
+  /* Labels change as things happen, such as "feed Daisy" turning into "pat Daisy". */
+  const text = best?.label();
+  if (best === near && text === shown) return;
   near = best;
   showPrompt();
 }
@@ -84,8 +93,9 @@ function showPrompt() {
   const el = $("prompt");
   el.hidden = !near;
   $("useBtn").disabled = !near;
+  shown = near?.label();
   if (!near) return;
-  const text = near.label();
+  const text = shown;
   if (input.touch) el.textContent = text[0].toUpperCase() + text.slice(1);
   else {
     const key = document.createElement("kbd");
@@ -131,6 +141,12 @@ function drawMap() {
     mapCtx.fillStyle = g.open ? "#ffd23f" : "#ffffff";
     mapCtx.beginPath();
     mapCtx.arc(at(g.x), at(g.z), 3, 0, 7);
+    mapCtx.fill();
+  }
+  for (const a of herd.animals) {
+    mapCtx.fillStyle = a.K.dot;
+    mapCtx.beginPath();
+    mapCtx.arc(at(a.x), at(a.z), a.kind === "chicken" || a.kind === "duck" ? 1.8 : 2.6, 0, 7);
     mapCtx.fill();
   }
   const goal = helper.target(helper.current);
@@ -203,11 +219,7 @@ function pause() {
   $("resumeBtn").focus();
 }
 
-function jump() {
-  if (!isla.airborne) helper.note("jump");
-  isla.jump();
-}
-const input = new Input(view, { onUse: use, onJump: jump, onHelp: () => helper.toggle(), onPause: pause });
+const input = new Input(view, { onUse: use, onJump: () => isla.jump(), onHelp: () => helper.toggle(), onPause: pause });
 $("playBtn").addEventListener("click", play);
 $("resumeBtn").addEventListener("click", play);
 tap($("pauseBtn"), pause);
@@ -222,4 +234,4 @@ $("playBtn").textContent = "Play";
 $("playBtn").focus();
 
 /* A handle for testing from the browser console. */
-window.farm = { isla, world, cam, input, helper, step, draw, renderer, get state() { return { playing, started, near: near?.label(), place }; } };
+window.farm = { isla, world, herd, chores, cam, input, helper, step, draw, renderer, get state() { return { playing, started, near: near?.label(), place }; } };

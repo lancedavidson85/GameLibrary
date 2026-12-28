@@ -106,12 +106,5 @@ export function store(b, solids) {
   b.ball("#f3e2b8", .75, 0, h + .95, f + .1, { sz: .4, sy: 1.05 }).ball("#7bbf4a", .32, 0, h + .9, f + .38, { sz: .3 });
   solids.box(x - f, x + f, z - w / 2, z + w / 2);
   solids.block(x - f, x + f, z - w / 2, z + w / 2, h + 1.6);
-  /* Feed crates, one for each kind of food */
-  [HAY, "#7bbf4a", "#ff8f3f", "#ffe08a", "#c98f5a"].forEach((color, i) => {
-    const cx = -4.8 + i * 2.4;
-    b.round(WOOD, 1.5, .8, 1.2, cx, .4, f + 1.5, .06).round(WOOD_DARK, 1.6, .14, 1.3, cx, .78, f + 1.5, .05);
-    for (let k = 0; k < 6; k++) b.blob(color, .3, cx - .45 + k % 3 * .45, .86, f + 1.25 + (k > 2 ? .5 : 0), { sy: .7 });
-    solids.box(x + f + .9, x + f + 2.1, z - cx - .75, z - cx + .75);
-  });
   b.at();
 }

@@ -43,8 +43,12 @@ button, a { font: inherit; color: inherit; cursor: pointer; }
 .ticked .job-text { color: #5f7a52; text-decoration: line-through; }
 .job-where { display: block; font-size: 14px; font-weight: 600; color: #6b5a45; }
 .tip { margin: 10px 0 0; font-size: 14px; font-weight: 600; }
-.cheer { position: absolute; top: 30%; left: 50%; margin: 0; padding: 10px 22px; border-radius: 99px; background: #2f7d2f; color: #fff; font-size: 22px; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px); transition: opacity .3s, transform .3s; }
+.cheer { position: absolute; top: 30%; left: 50%; width: max-content; max-width: min(88vw, 560px); margin: 0; padding: 10px 22px; border-radius: 28px; background: #2f7d2f; color: #fff; font-size: 22px; text-align: center; opacity: 0; transform: translate(-50%, 10px); transition: opacity .3s, transform .3s; }
 .cheer.show { opacity: 1; transform: translate(-50%, 0); }
+.cheer.hint { background: var(--cream); color: #5a3820; }
+.carry { pointer-events: none; box-shadow: 0 0 0 4px #ffd23f; }
+.carry img { width: 36px; height: 36px; }
+.job-icon { flex: none; width: 30px; height: 30px; }
 .prompt { pointer-events: auto; position: absolute; left: 50%; bottom: max(8vh, 40px); transform: translateX(-50%); padding: 12px 24px; border: 0; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 21px; white-space: nowrap; }
 kbd { display: inline-block; min-width: 1.7em; margin: 0 2px; padding: 0 .4em; border-radius: 8px; background: #ffd23f; color: var(--ink); font: inherit; text-align: center; }
 

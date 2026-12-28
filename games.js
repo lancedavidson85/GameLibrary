@@ -187,8 +187,8 @@ window.SECTIONS = [
 
     {
       slug: "islas-farm", title: "Isla's Farm", section: "worlds", call: "910 FAR",
-      blurb: "Explore Isla's family farm in 3D: open the gates, peek in the barn and work the pump. The animals arrive next.",
-      details: { Status: "In progress: stage 1 of 4", Players: "1", Ages: "7 and up", Controls: "Keyboard and mouse, or touch" },
+      blurb: "Help Isla care for 23 named animals on her family's 3D farm: fetch each one's favourite food and fill the water troughs.",
+      details: { Status: "In progress: stage 2 of 4", Players: "1", Ages: "7 and up", Controls: "Keyboard and mouse, or touch" },
       color: "#8fd3f2", ink: "#4a2413",
       art: dot(162, 122, 17, "#ffd23f") + shape("M0 214q60-34 120-12t80-8V280H0Z", "#86cf5c") + shape("M34 226v-58l40-36 40 36v58z", "#c8402f") + line("M26 174l48-43 48 43", "#6d4a3a", 9) + bar(58, 186, 32, 40, "#fffaf0", 3) + line("M60 188l28 36M88 188l-28 36", "#c8402f", 4) + shape("M118 280q18-46 40-54l22-4q-20 24-16 58z", "#ecd09a") + line("M0 246h112M0 262h112M14 236v44M50 236v44M86 236v44", "#fffaf0", 6)
     },
