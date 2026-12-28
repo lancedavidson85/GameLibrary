@@ -57,6 +57,20 @@ export function sky(scene, world, rand) {
   const lantern = new THREE.PointLight("#ffc46b", 0, 16, 1.4);
   scene.add(lantern);
 
+  /* A soft glowing sun in the sky, which follows the sunlight round the day. */
+  const glowCanvas = document.createElement("canvas"), gs = glowCanvas.width = glowCanvas.height = 128, gc = glowCanvas.getContext("2d");
+  const grad = gc.createRadialGradient(gs / 2, gs / 2, 0, gs / 2, gs / 2, gs / 2);
+  grad.addColorStop(0, "rgba(255,255,245,1)"); grad.addColorStop(.12, "rgba(255,250,220,1)"); grad.addColorStop(.2, "rgba(255,236,180,.55)");
+  grad.addColorStop(.5, "rgba(255,220,150,.15)"); grad.addColorStop(1, "rgba(255,210,140,0)");
+  gc.fillStyle = grad; gc.fillRect(0, 0, gs, gs);
+  const glowMap = new THREE.CanvasTexture(glowCanvas);
+  glowMap.colorSpace = THREE.SRGBColorSpace;
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+  sunGlow.scale.setScalar(70);
+  sunGlow.renderOrder = -1;
+  scene.add(sunGlow);
+  const sunDir = new THREE.Vector3();
+
   const puff = new Builder().ball("#ffffff", 5, 0, 0, 0, { sy: .6 }).ball("#ffffff", 4, 5, -.4, .5, { sy: .55 })
     .ball("#ffffff", 3.6, -4.8, -.5, -.4, { sy: .55 }).ball("#ffffff", 3.2, 1.5, 1.8, 0, { sy: .7 }).geometry();
   const fluff = new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#9fb8c8", emissiveIntensity: .45, fog: false });
@@ -103,6 +117,10 @@ export function sky(scene, world, rand) {
     paintTime -= dt;
     if (paintTime <= 0 && world.clock) { paintTime = .2; world.light(world.clock.t); }
     lantern.position.set(isla.x, 2.4, isla.z);
+    sunDir.set(sunX, Math.max(sunY, 6), sunZ).normalize().multiplyScalar(185);
+    sunGlow.position.set(isla.x + sunDir.x, sunDir.y, isla.z + sunDir.z);
+    sunGlow.material.opacity = Math.max(0, 1 - world.now.night * 1.6);
+    sunGlow.material.color.copy(sun.color);
     for (const m of clouds) {
       m.position.x += dt * 1.1;
       if (m.position.x > 165) m.position.x = -165;

@@ -55,7 +55,7 @@ export function home(scene, world, h) {
   low.round(WOOD_DARK, w * .55, .45, .7, 0, .32, -d / 2 + .75, .08).round(HAY, w * .5, .2, .5, 0, .56, -d / 2 + .75, .09);
   solid(0, -d / 2 + .6, w * .55, 1);
   const upper = top.mesh(), inside = area(0, 0, w, d);
-  scene.add(low.mesh(), upper);
+  scene.add(low.grounded().mesh(), upper);
   world.solids.block(inside.x0, inside.x1, inside.z0, inside.z1, h.h + h.rise * .6);
 
   const [gx, gz] = spot(0, d / 2 + .25), [sx, sz] = spot(h.doors / 2 + 1.7, d / 2 + 1);

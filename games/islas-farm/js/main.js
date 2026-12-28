@@ -20,6 +20,9 @@ const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+/* Filmic colour: richer light and softer highlights without washing out the farm's colours. */
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.08;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 480);
 /* Optional glTF models (see models/README.md). Falls back to the built-in models if none are set up. */
 const models = await loadModels();
@@ -89,7 +92,8 @@ function watchSpeed(dt) {
   if (quality.ratio > .8) {
     quality.ratio = Math.max(.75, quality.ratio * .8);
     resize();
-  } else if (fps < 30) world.sun.castShadow = house.sun.castShadow = false;
+  } else if (fps < 30 && !quality.thinned) { quality.thinned = true; world.thinGrass?.(); }
+  else if (fps < 30) world.sun.castShadow = house.sun.castShadow = false;
 }
 
 /* ---------- Camera ---------- */

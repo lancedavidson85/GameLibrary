@@ -4,7 +4,7 @@ import { HOMES, MUD, PATHS, POND, TREES, VEG } from "./layout.js";
 import { sign } from "./fences.js";
 
 export function pond(scene, world, rand) {
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshLambertMaterial({ color: "#5cc3ee", emissive: "#12506e", emissiveIntensity: .35 }));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshPhongMaterial({ color: "#5cc3ee", emissive: "#12506e", emissiveIntensity: .35, specular: "#ffffff", shininess: 90 }));
   water.rotation.x = -Math.PI / 2;
   water.scale.set(POND.rx, POND.rz, 1);
   water.position.set(POND.x, .05, POND.z);
@@ -83,11 +83,11 @@ export function trees(scene, solids, rand) {
     const a = rand() * Math.PI * 2, r = (67 + rand() * 32) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     far[i % 3 ? 1 : 0].push({ x: Math.cos(a) * r, z: Math.sin(a) * r, size: 1 + rand() * .9, turn: rand() * 6 });
   }
-  const oakShape = oak.geometry();
+  const oakShape = oak.grounded(1.2, .6).geometry();
   scatter(scene, oakShape, near[0], true);
-  scatter(scene, apple.geometry(), near[1], true);
+  scatter(scene, apple.grounded(1.2, .6).geometry(), near[1], true);
   scatter(scene, oakShape, far[0], false);
-  scatter(scene, pine.geometry(), far[1], false);
+  scatter(scene, pine.grounded(1, .6).geometry(), far[1], false);
 
   const hills = new Builder();
   for (let i = 0; i < 18; i++) {
@@ -97,7 +97,7 @@ export function trees(scene, solids, rand) {
   scene.add(hills.mesh(false, false));
 }
 
-function clear(x, z) {
+export function clear(x, z) {
   const oval = (o, extra) => Math.hypot((x - o.x) / (o.rx + extra), (z - o.z) / (o.rz + extra)) < 1;
   if (oval({ x: 0, z: 2, rx: 10, rz: 8.5 }, 1.5) || oval(POND, 2) || oval(MUD, 1)) return false;
   if (HOMES.some(h => Math.abs(x - h.x) < 7.6 && Math.abs(z - h.z) < 6.6)) return false;

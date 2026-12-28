@@ -62,7 +62,6 @@ export class GLTFAsset {
     return asset;
   }
 
-  /* ---------- raw data ---------- */
   view(index) {
     const v = this.json.bufferViews[index];
     return { buffer: this.buffers[v.buffer], offset: v.byteOffset || 0, length: v.byteLength, stride: v.byteStride || 0 };
@@ -85,8 +84,10 @@ export class GLTFAsset {
     }
     if (a.sparse) {
       const s = a.sparse, iv = this.view(s.indices.bufferView), vv = this.view(s.values.bufferView);
-      const idx = new ARRAY[s.indices.componentType](iv.buffer, iv.offset + (s.indices.byteOffset || 0), s.count);
-      const val = new Type(vv.buffer.slice(vv.offset + (s.values.byteOffset || 0), vv.offset + (s.values.byteOffset || 0) + s.count * size * Type.BYTES_PER_ELEMENT));
+      const io = iv.offset + (s.indices.byteOffset || 0), IT = ARRAY[s.indices.componentType];
+      const idx = new IT(iv.buffer.slice(io, io + s.count * IT.BYTES_PER_ELEMENT));
+      const vo = vv.offset + (s.values.byteOffset || 0);
+      const val = new Type(vv.buffer.slice(vo, vo + s.count * size * Type.BYTES_PER_ELEMENT));
       for (let i = 0; i < s.count; i++) for (let k = 0; k < size; k++) arr[idx[i] * size + k] = val[i * size + k];
     }
     const out = { array: arr, size, normalized: !!a.normalized, count: a.count };
@@ -99,7 +100,6 @@ export class GLTFAsset {
     return a.array instanceof Float32Array ? a.array : a.normalized ? denormalise(a.array) : Float32Array.from(a.array);
   }
 
-  /* ---------- textures and materials ---------- */
   async loadTextures() {
     const { images = [], textures = [], samplers = [] } = this.json;
     const bitmaps = await Promise.all(images.map(async img => {
@@ -146,7 +146,7 @@ export class GLTFAsset {
     return tex;
   }
 
-  material(index, { vertexColors, skinned, noTangents }) {
+  material(index, { vertexColors, noTangents }) {
     const key = `${index}|${vertexColors}|${noTangents}`;
     if (this.materialCache.has(key)) return this.materialCache.get(key);
     const m = index === undefined ? {} : this.json.materials[index], pbr = m.pbrMetallicRoughness || {};
@@ -183,7 +183,6 @@ export class GLTFAsset {
     return mat;
   }
 
-  /* ---------- meshes ---------- */
   primitives(meshIndex) {
     if (this.meshCache.has(meshIndex)) return this.meshCache.get(meshIndex);
     const mesh = this.json.meshes[meshIndex], out = [];
@@ -214,7 +213,6 @@ export class GLTFAsset {
     return out;
   }
 
-  /* ---------- animations ---------- */
   nodeName(i) {
     if (!this.names) {
       const used = new Set();
@@ -245,15 +243,13 @@ export class GLTFAsset {
         }
         const Track = path === "rotation" ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
         const prop = path === "translation" ? "position" : path === "rotation" ? "quaternion" : "scale";
-        const track = new Track(`${this.nodeName(node)}.${prop}`, Array.from(times), Array.from(values),
-          s.interpolation === "STEP" ? THREE.InterpolateDiscrete : THREE.InterpolateLinear);
-        tracks.push(track);
+        tracks.push(new Track(`${this.nodeName(node)}.${prop}`, Array.from(times), Array.from(values),
+          s.interpolation === "STEP" ? THREE.InterpolateDiscrete : THREE.InterpolateLinear));
       }
       return new THREE.AnimationClip(anim.name || `animation_${ai}`, -1, tracks);
     });
   }
 
-  /* ---------- a fresh copy of the scene ---------- */
   create() {
     const json = this.json, nodes = json.nodes || [], joints = new Set();
     for (const skin of json.skins || []) skin.joints.forEach(j => joints.add(j));
@@ -279,7 +275,7 @@ export class GLTFAsset {
         else if (p.skinned && n.skin !== undefined) { m = new THREE.SkinnedMesh(p.geometry, p.material); skinnedMeshes.push([m, n.skin]); }
         else m = new THREE.Mesh(p.geometry, p.material);
         m.castShadow = true; m.receiveShadow = true;
-        if (m.isSkinnedMesh) m.frustumCulled = false; /* bounds don't follow the bones */
+        if (m.isSkinnedMesh) m.frustumCulled = false;
         objects[i].add(m);
       }
     });

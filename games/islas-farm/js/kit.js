@@ -59,13 +59,24 @@ export class Builder {
   }
   box(color, w, h, d, x, y, z, o) { return this.add(cached(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, o); }
   round(color, w, h, d, x, y, z, r = .12, o) { return this.add(cached(`r${w},${h},${d},${r}`, () => roundBox(w, h, d, r)), color, x, y, z, o); }
-  ball(color, r, x, y, z, o) { return this.add(cached("s", () => new THREE.SphereGeometry(1, 12, 9)), color, x, y, z, scaled(r, o)); }
+  ball(color, r, x, y, z, o) { return this.add(cached("s", () => new THREE.SphereGeometry(1, 18, 13)), color, x, y, z, scaled(r, o)); }
   blob(color, r, x, y, z, o) { return this.add(cached("i", () => new THREE.IcosahedronGeometry(1, 1)), color, x, y, z, scaled(r, o)); }
   rod(color, r1, r2, h, x, y, z, o, sides = 8) { return this.add(cached(`c${r1},${r2},${h},${sides}`, () => new THREE.CylinderGeometry(r1, r2, h, sides)), color, x, y, z, o); }
   cone(color, r, h, x, y, z, o, sides = 8) { return this.rod(color, 0, r, h, x, y, z, o, sides); }
   gable(color, w, h, d, x, y, z, o) { return this.add(cached(`g${w},${h},${d}`, () => gable(w, h, d)), color, x, y, z, o); }
 
+  /* Darken colours close to the ground, like soft shadow where walls and trunks meet the grass. */
+  grounded(depth = 1.1, dark = .68) { this.ao = { depth, dark }; return this; }
+
   geometry() {
+    if (this.ao) {
+      const { depth, dark } = this.ao;
+      for (let i = 0; i < this.c.length; i += 3) {
+        const y = this.p[i + 1], k = y >= depth ? 1 : dark + (1 - dark) * Math.sqrt(Math.max(0, y) / depth);
+        this.c[i] *= k; this.c[i + 1] *= k; this.c[i + 2] *= k;
+      }
+      this.ao = null;
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));

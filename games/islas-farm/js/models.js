@@ -62,7 +62,6 @@ function fit(scene, cfg) {
   if (cfg.height && size.y > 0) s = cfg.height / size.y;
   inner.scale.setScalar(s);
   const centre = box.getCenter(new THREE.Vector3());
-  /* Feet on the ground and centred, unless the manifest says otherwise. */
   inner.position.set(cfg.centre === false ? 0 : -centre.x * s, -box.min.y * s, cfg.centre === false ? 0 : -centre.z * s);
   if (cfg.offset) inner.position.add(new THREE.Vector3(...cfg.offset));
   holder.traverse(o => { if (o.isMesh) { o.castShadow = cfg.shadows !== false; o.receiveShadow = true; } });
@@ -71,7 +70,6 @@ function fit(scene, cfg) {
 
 class Model {
   constructor(asset, cfg) { this.asset = asset; this.cfg = cfg; }
-  /* A new copy, its animation rig, and a named bone to hold things with (if asked for). */
   create() {
     const { scene, animations } = this.asset.create(), object = fit(scene, this.cfg);
     const rig = new Rig(scene, animations, this.cfg.clips);
@@ -88,7 +86,6 @@ export class Models {
   /* A named animal's own model first (such as "Star"), then the model for its kind. */
   animal(kind, name) { return this.animals[name] || this.animals[kind] || null; }
 
-  /* Static props such as a tractor or a hay cart, with an optional round collider. */
   placeProps(scene, solids) {
     for (const p of this.props) {
       const { object } = p.model.create();
@@ -110,7 +107,6 @@ export async function loadModels() {
     manifest = await res.json();
   } catch { return models; }
 
-  /* Each file is downloaded once, however many animals use it. */
   const files = new Map();
   const get = cfg => {
     if (!cfg || cfg.enabled === false || !cfg.file) return null;
@@ -123,9 +119,9 @@ export async function loadModels() {
   };
 
   const jobs = [];
-  if (manifest.isla) jobs.push(get(manifest.isla).then(m => { models.isla = m; }));
-  for (const [key, cfg] of Object.entries(manifest.animals || {})) jobs.push(get(cfg).then(m => { if (m) models.animals[key] = m; }));
-  for (const p of manifest.props || []) jobs.push(get(p).then(m => { if (m) models.props.push({ ...p, model: m }); }));
+  if (manifest.isla) jobs.push(get(manifest.isla)?.then(m => { models.isla = m; }));
+  for (const [key, cfg] of Object.entries(manifest.animals || {})) jobs.push(get(cfg)?.then(m => { if (m) models.animals[key] = m; }));
+  for (const p of manifest.props || []) jobs.push(get(p)?.then(m => { if (m) models.props.push({ ...p, model: m }); }));
   await Promise.all(jobs);
   const used = [models.isla && "Isla", ...Object.keys(models.animals), models.props.length && `${models.props.length} props`].filter(Boolean);
   if (used.length) console.info(`Isla's Farm models: using glTF for ${used.join(", ")}.`);
