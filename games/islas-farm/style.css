@@ -1,0 +1,57 @@
+:root {
+  --ink: #3b2a1c;
+  --cream: #fff8e4;
+  --red: #c93a32;
+  --font: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe8fa; color: var(--ink); font: 700 18px/1.45 var(--font); overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+button, a { font: inherit; color: inherit; cursor: pointer; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+:focus-visible { outline: 4px solid #2f7fd0; outline-offset: 3px; }
+
+.hud { position: fixed; inset: 0; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left)); pointer-events: none; display: flex; align-items: flex-start; gap: 10px; }
+.round { pointer-events: auto; width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--cream); text-decoration: none; font-size: 20px; }
+.round:hover { background: #fff; }
+.map { margin-left: auto; width: 168px; height: 168px; border-radius: 50%; border: 5px solid var(--cream); background: #86cf5c; }
+.place { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 20px; border-radius: 99px; background: var(--cream); opacity: 0; transition: opacity .4s; white-space: nowrap; }
+.place.show { opacity: 1; }
+.prompt { pointer-events: auto; position: absolute; left: 50%; bottom: max(8vh, 40px); transform: translateX(-50%); padding: 12px 24px; border: 0; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 21px; white-space: nowrap; }
+kbd { display: inline-block; min-width: 1.7em; margin: 0 2px; padding: 0 .4em; border-radius: 8px; background: #ffd23f; color: var(--ink); font: inherit; text-align: center; }
+
+.touch { position: fixed; inset: 0; pointer-events: none; }
+.stick { position: absolute; left: 34px; bottom: 34px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255, 248, 228, .45); }
+.knob { position: absolute; left: 38px; top: 38px; width: 64px; height: 64px; border-radius: 50%; background: var(--cream); }
+.act, .run { pointer-events: auto; position: absolute; border: 0; border-radius: 50%; touch-action: none; }
+.act { right: 34px; bottom: 40px; width: 104px; height: 104px; background: #ffd23f; font-size: 22px; }
+.run { right: 146px; bottom: 34px; width: 76px; height: 76px; background: var(--cream); }
+.run[aria-pressed="true"] { background: var(--red); color: #fff; }
+
+.sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(40, 90, 130, .3); }
+.card { width: min(100%, 480px); padding: 28px 32px; border-radius: 28px; background: var(--cream); text-align: center; }
+h1, h2 { margin: 0 0 8px; line-height: 1.05; color: var(--red); font-size: 50px; }
+h2 { font-size: 38px; margin-bottom: 18px; }
+.card p { margin: 0 0 16px; font-weight: 600; }
+.keys { display: grid; gap: 8px; margin: 0 0 18px; text-align: left; }
+.keys div { display: grid; grid-template-columns: 7em 1fr; align-items: center; }
+.keys dd { margin: 0; }
+.go { width: 100%; padding: 15px; border: 0; border-radius: 99px; background: #2f7d2f; color: #fff; font-size: 24px; }
+.go:hover { background: #276a27; }
+.go:disabled { background: #746d5c; cursor: default; }
+.card .note { margin: 14px 0 0; font-size: 15px; }
+.plain { display: inline-block; margin-top: 16px; }
+.touch-help { display: none; }
+.by-touch .touch-help { display: block; }
+.by-touch .keys { display: none; }
+.by-touch .prompt { bottom: 190px; }
+
+@media (max-width: 620px), (max-height: 520px) {
+  .map { width: 112px; height: 112px; }
+  .card { padding: 18px 20px; }
+  h1 { font-size: 38px; }
+  .place { top: 76px; }
+  .prompt { font-size: 17px; padding: 10px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .place { transition: none; } }
+@media (max-height: 520px) { .by-touch .prompt { bottom: 20px; } }

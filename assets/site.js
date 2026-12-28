@@ -132,6 +132,7 @@
     const heading = el("h2", { className: "label", id: `s-${section.id}`, textContent: section.name });
     const shelf = el("div", { className: "shelf" }, ...mine.map(makeBox));
     const node = el("section", { className: "unit" }, shelf, el("div", { className: "board" }, heading));
+    node.style.setProperty("--n", mine.length);
     node.setAttribute("aria-labelledby", heading.id);
     shelves.append(node);
     return { node, section, mine };
