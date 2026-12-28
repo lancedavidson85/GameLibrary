@@ -13,7 +13,7 @@ export function tap(button, act) {
 }
 
 export class Input {
-  constructor(view, { onUse, onJump, onPause }) {
+  constructor(view, { onUse, onJump, onHelp, onPause }) {
     this.view = view;
     this.keys = new Set();
     this.lookX = this.lookY = this.zoom = 0;
@@ -28,6 +28,7 @@ export class Input {
       if (MOVES[e.code] || e.code === "Space") e.preventDefault();
       if (e.code === "KeyE" && !e.repeat) onUse();
       if (e.code === "Space" && !e.repeat) onJump();
+      if (e.code === "KeyH" && !e.repeat) onHelp();
       this.keys.add(e.code);
     });
     addEventListener("keyup", e => this.keys.delete(e.code));

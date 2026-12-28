@@ -4,6 +4,7 @@ import { START, PLACES } from "./layout.js";
 import { buildWorld } from "./world.js";
 import { Isla } from "./isla.js";
 import { Input, tap } from "./input.js";
+import { Helper } from "./helper.js";
 
 const $ = id => document.getElementById(id), view = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: "high-performance" });
@@ -12,6 +13,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 480);
 const world = buildWorld(scene), isla = new Isla(START.x, START.z);
 scene.add(isla.root);
+const helper = new Helper(scene, world);
 
 const cam = { yaw: 0, pitch: .32, want: 7, dist: 7 }, focus = new THREE.Vector3(START.x, 1.35, START.z);
 let playing = false, started = false, near = null, place = "", placeTime = 0, last = 0, mapTime = 0;
@@ -64,6 +66,7 @@ function moveCamera(dt) {
 function use() {
   if (!playing || !near) return;
   isla.reach = 1;
+  helper.note("used", near.label());
   near.use();
   showPrompt();
 }
@@ -130,6 +133,19 @@ function drawMap() {
     mapCtx.arc(at(g.x), at(g.z), 3, 0, 7);
     mapCtx.fill();
   }
+  const goal = helper.target(helper.current);
+  if (goal) {
+    /* A ring round the place to go, held at the map's edge when it is further away. */
+    const half = MAP / 2 - 12, gx = clamp(at(goal.x) + ox, MAP / 2 - half, MAP / 2 + half), gz = clamp(at(goal.z) + oz, MAP / 2 - half, MAP / 2 + half);
+    mapCtx.save();
+    mapCtx.translate(-ox, -oz);
+    mapCtx.beginPath();
+    mapCtx.arc(gx, gz, 6 + Math.sin(performance.now() / 160) * 2, 0, 7);
+    mapCtx.lineWidth = 4;
+    mapCtx.strokeStyle = "#ffd23f";
+    mapCtx.stroke();
+    mapCtx.restore();
+  }
   mapCtx.translate(at(isla.x), at(isla.z));
   mapCtx.rotate(-isla.turn);
   mapCtx.beginPath();
@@ -154,6 +170,7 @@ function step(dt) {
   moveCamera(dt);
   findNear();
   findPlace(dt);
+  helper.tick(dt, isla, place, cam.yaw);
   mapTime -= dt;
   if (mapTime <= 0) { drawMap(); mapTime = .1; }
 }
@@ -186,7 +203,11 @@ function pause() {
   $("resumeBtn").focus();
 }
 
-const input = new Input(view, { onUse: use, onJump: () => isla.jump(), onPause: pause });
+function jump() {
+  if (!isla.airborne) helper.note("jump");
+  isla.jump();
+}
+const input = new Input(view, { onUse: use, onJump: jump, onHelp: () => helper.toggle(), onPause: pause });
 $("playBtn").addEventListener("click", play);
 $("resumeBtn").addEventListener("click", play);
 tap($("pauseBtn"), pause);
@@ -201,4 +222,4 @@ $("playBtn").textContent = "Play";
 $("playBtn").focus();
 
 /* A handle for testing from the browser console. */
-window.farm = { isla, world, cam, input, step, draw, renderer, get state() { return { playing, started, near: near?.label(), place }; } };
+window.farm = { isla, world, cam, input, helper, step, draw, renderer, get state() { return { playing, started, near: near?.label(), place }; } };

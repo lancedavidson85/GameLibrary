@@ -15,8 +15,20 @@
   <div class="hud" id="hud" hidden>
     <a class="round" href="../../" aria-label="Back to GameLibrary" title="Back to GameLibrary">📚</a>
     <button class="round" id="pauseBtn" type="button" aria-label="Pause" title="Pause (P)">❚❚</button>
+    <button class="round help" id="helpBtn" type="button" aria-label="Helper" aria-expanded="false" aria-controls="helpPanel" title="Helper (H)">📋<span class="count" id="helpCount" aria-hidden="true"></span></button>
+    <button class="goal" id="goal" type="button" title="Helper (H)"><span class="goal-arrow" id="goalArrow" aria-hidden="true"></span><span class="goal-text"><small>Next</small> <span id="goalText"></span></span><span class="goal-dist" id="goalDist"></span></button>
+    <section class="panel" id="helpPanel" hidden aria-labelledby="helpTitle">
+      <div class="panel-top">
+        <h2 id="helpTitle">Isla's jobs</h2>
+        <button class="close" id="helpClose" type="button" aria-label="Close the helper">✕</button>
+      </div>
+      <p class="summary" id="helpSummary"></p>
+      <ol class="jobs" id="helpList"></ol>
+      <p class="tip">Tap a job and the gold marker shows you where to go.</p>
+    </section>
     <canvas class="map" id="map" width="176" height="176" aria-label="Map of the farm"></canvas>
     <p class="place" id="place" aria-live="polite"></p>
+    <p class="cheer" id="cheer" aria-live="polite"></p>
     <button class="prompt" id="prompt" type="button" hidden></button>
   </div>
 
@@ -35,6 +47,7 @@
         <div><dt>Look</dt><dd>Mouse</dd></div>
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
         <div><dt>Do things</dt><dd><kbd>E</kbd></dd></div>
+        <div><dt>Helper</dt><dd><kbd>H</kbd> or 📋</dd></div>
       </dl>
       <p class="touch-help">On a tablet, slide your left thumb to walk and your right thumb to look.</p>
       <button class="go" id="playBtn" type="button" disabled>Loading</button>
