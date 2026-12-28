@@ -18,11 +18,13 @@ function marker() {
 }
 
 export class Helper {
-  /* jobs: { text, where, icon?, done(state), aim(state) or x/z/high }. text can be a function, for counts. */
-  constructor(scene, jobs, { finished }) {
+  /* jobs: { text, where, icon?, done(state), aim(state) or x/z/high, ready?(), urgent?, busy?(), later? }. text can be a function, for counts.
+     place(to) turns an aim into somewhere Isla can get to from where she is, such as the farmhouse door. */
+  constructor(scene, jobs, { finished, place = to => to, onTick = () => {} }) {
     this.state = { isla: null, place: "" };
     this.finished = finished;
-    this.jobs = jobs.map(j => ({ ...j, ticked: false }));
+    this.place = place;
+    this.onTick = onTick;
     this.sign = "";
     this.chosen = null;
     this.open = false;
@@ -30,20 +32,31 @@ export class Helper {
     this.cheerTime = 0;
     this.mark = marker();
     scene.add(this.mark);
-    this.build();
+    this.setJobs(jobs);
     tap($("helpBtn"), () => this.toggle());
     tap($("helpClose"), () => this.toggle(false));
     tap($("goal"), () => this.toggle());
   }
 
-  get left() { return this.jobs.filter(j => !j.ticked).length; }
-
-  /* The job being pointed at: the one picked from the list, then one already under way, otherwise the first one not done. */
-  get current() {
-    if (this.chosen && !this.chosen.ticked) return this.chosen;
-    return this.jobs.find(j => !j.ticked && j.busy?.()) || this.jobs.find(j => !j.ticked) || null;
+  /* A fresh list for a new day. quiet stops the first check from cheering for jobs already done, such as after loading. */
+  setJobs(jobs, quiet = false) {
+    this.jobs = jobs.map(j => ({ ...j, ticked: false }));
+    this.chosen = null;
+    this.quiet = quiet;
+    this.sign = "";
+    this.build();
   }
 
+  get left() { return this.jobs.filter(j => !j.ticked && j.id !== "bed").length; }
+
+  /* The job being pointed at: the one picked from the list, then one already under way, then anything urgent, otherwise the first one ready. */
+  get current() {
+    const open = j => !j.ticked && (!j.ready || j.ready());
+    if (this.chosen && open(this.chosen)) return this.chosen;
+    return this.jobs.find(j => open(j) && j.busy?.()) || this.jobs.find(j => open(j) && j.urgent) || this.jobs.find(open) || null;
+  }
+
+  /* Where the job is, which may be inside the farmhouse. */
   target(job) {
     if (!job) return null;
     if (job.aim) return job.aim(this.state);
@@ -70,7 +83,7 @@ export class Helper {
         b.firstElementChild.after(img);
       }
       b.querySelector(".job-where").textContent = j.where;
-      b.addEventListener("click", () => { if (!j.ticked) { this.chosen = j; this.paint(); } });
+      b.addEventListener("click", () => { if (!j.ticked && (!j.ready || j.ready())) { this.chosen = j; this.paint(); } });
       j.button = b;
       li.append(b);
       return li;
@@ -81,6 +94,9 @@ export class Helper {
   paint() {
     const now = this.shown = this.current;
     for (const j of this.jobs) {
+      const later = !j.ticked && j.ready && !j.ready();
+      j.button.classList.toggle("later", later);
+      j.button.dataset.later = later ? j.later || "Later" : "";
       j.button.classList.toggle("ticked", j.ticked);
       j.button.classList.toggle("now", j === now);
       j.button.setAttribute("aria-current", String(j === now));
@@ -91,8 +107,9 @@ export class Helper {
     $("helpCount").textContent = left;
     $("helpCount").hidden = left === 0;
     $("helpBtn").setAttribute("aria-label", left ? `Helper: ${left} jobs to do` : "Helper: all done");
-    $("helpSummary").textContent = left ? `${this.jobs.length - left} of ${this.jobs.length} done` : this.finished;
-    $("goalText").textContent = now ? say(now.text) : this.finished;
+    const all = this.jobs.filter(j => j.id !== "bed").length;
+    $("helpSummary").textContent = left ? `${all - left} of ${all} done` : say(this.finished);
+    $("goalText").textContent = now ? say(now.text) : say(this.finished);
   }
 
   /* kind "hint" is a gentle tip rather than a well done. */
@@ -112,14 +129,15 @@ export class Helper {
     let changed = false;
     for (const j of this.jobs) if (!j.ticked && j.done(s)) {
       j.ticked = changed = true;
-      this.cheer(j.well || `✓ ${say(j.text)}`);
+      if (!this.quiet) { this.cheer(j.well || `✓ ${say(j.text)}`); this.onTick(j); }
     }
-    /* Counts in the job texts change as animals are fed. */
-    const sign = this.jobs.map(j => say(j.text)).join("|");
+    this.quiet = false;
+    /* Counts in the job texts change as animals are fed, and evening jobs become ready at dusk. */
+    const sign = this.jobs.map(j => say(j.text) + (j.ready?.() ? 1 : 0)).join("|") + say(this.finished);
     if (changed || sign !== this.sign || this.current !== this.shown) { this.sign = sign; this.paint(); }
     if (this.cheerTime > 0 && (this.cheerTime -= dt) <= 0) $("cheer").classList.remove("show");
 
-    const to = this.target(this.current), arrow = $("goalArrow"), dist = $("goalDist");
+    const to = this.place(this.target(this.current)), arrow = $("goalArrow"), dist = $("goalDist");
     this.mark.visible = !!to;
     if (!to) { arrow.hidden = true; dist.textContent = ""; return; }
     this.mark.position.set(to.x, to.high + Math.sin(this.time * 3) * .25, to.z);

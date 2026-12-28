@@ -61,7 +61,15 @@ export function home(scene, world, h) {
   const [gx, gz] = spot(0, d / 2 + .25), [sx, sz] = spot(h.doors / 2 + 1.7, d / 2 + 1);
   gate(scene, world, { id: h.id, name: h.name.toLowerCase() + " gate", x: gx, z: gz, w: h.doors, turn: h.turn, swing: 1 });
   sign(scene, world.solids, h.name, sx, sz, turn);
-  world.homes.push({ ...h, area: inside });
+  /* Where animals walk in: just outside the gate, in the doorway, and the floor inside clear of the walls and manger. */
+  const point = (x, z) => { const [px, pz] = spot(x, z); return { x: px, z: pz }; };
+  world.homes.push({
+    ...h, area: inside, gate: world.gates.at(-1),
+    front: point(0, d / 2 + 2.8), door: point(0, d / 2 - .2), hall: point(0, d / 2 - 1.6),
+    floor: area(0, .35, w - 2 * T - .5, d - T - 2.4),
+    /* Turns a spot on the floor (0 to 1 across, 0 to 1 back to front) into farm coordinates. */
+    slot: (u, v) => point((u - .5) * (w - 2 * T - 1.6), -d / 2 + 1.9 + v * (d - 3.9))
+  });
   world.tick.push((dt, isla) => { upper.visible = !(isla.x > inside.x0 && isla.x < inside.x1 && isla.z > inside.z0 && isla.z < inside.z1); });
 }
 

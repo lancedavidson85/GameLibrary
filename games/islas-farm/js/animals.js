@@ -1,7 +1,9 @@
-/* The animals: how they look, how they wander, and how they come running when Isla brings their food. */
+/* The animals: how they look, how they wander, how they come running when Isla brings their food,
+   and how they go out in the morning and home to bed at dusk. */
 import { THREE, Builder, PAINT, angleDiff, seeded } from "./kit.js";
 import { FIELDS, POND } from "./layout.js";
 import { foodFor, bubble } from "./food.js";
+import { DUSK } from "./clock.js";
 
 const EYE = "#2b1d18", HOOF = "#5a4634", PINK = "#f29aa8", BEAK = "#ffb03b";
 
@@ -107,6 +109,9 @@ const MODELS = {
 };
 
 /* r is how much room each needs. walk and come are speeds. high is where the thought bubble floats. */
+/* Which home each kind sleeps in. */
+export const HOME_OF = { horse: "stables", cow: "barn", sheep: "fold", pig: "sty", chicken: "coop", duck: "duckhouse" };
+
 export const KINDS = {
   horse: { field: "paddock", many: "horses", r: .85, walk: 1.5, come: 3.4, high: 2.95, graze: 1.35, step: 2.4, dot: "#8b4a2b" },
   cow: { field: "pasture", many: "cows", r: .95, walk: 1.1, come: 2.8, high: 2.4, graze: .85, step: 2.6, dot: "#ffffff" },
@@ -146,11 +151,14 @@ export const ANIMALS = [
 /* Ducks keep to the pond and its banks. */
 const SWIM = { rx: POND.rx - 1.2, rz: POND.rz - 1.2 }, BANK = { rx: POND.rx + 3.4, rz: POND.rz + 3.2 };
 const inPond = (x, z, e) => ((x - POND.x) / e.rx) ** 2 + ((z - POND.z) / e.rz) ** 2 < 1;
+const inside = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 
 class Animal {
   constructor(kind, name, look, x, z, rand) {
     const K = KINDS[kind], M = MODELS[kind];
     Object.assign(this, { kind, name, K, x, z, rand, turn: rand() * 6.3, speed: 0, phase: rand() * 6, time: rand() * 9, hungry: true, heart: 0, state: "idle", wait: rand() * 3, nod: 0 });
+    /* where is "home" or "out". path is a list of spots to walk through, such as in through the door. */
+    Object.assign(this, { where: "home", path: null, going: null, asleep: false, follow: false, sleepy: false, leave: 0, rest: 0 });
     this.food = foodFor(kind);
     this.root = new THREE.Group();
     const body = new Builder();
@@ -171,6 +179,8 @@ class Animal {
       this.root.add(pivot);
       return pivot;
     });
+    /* How far the body sinks when lying down to sleep. */
+    this.rest = K.peck ? .1 : M.hips[0][1] * .62;
     this.sprite = new THREE.Sprite(bubble(this.food.id));
     const size = kind === "chicken" || kind === "duck" ? .62 : .85;
     this.sprite.scale.set(size, size, 1);
@@ -183,7 +193,15 @@ class Animal {
   pick(herd) {
     for (let tries = 0; tries < 10; tries++) {
       let x, z;
-      if (this.kind === "duck") {
+      if (this.where === "home") {
+        const f = herd.range(this);
+        x = f.x0 + this.rand() * (f.x1 - f.x0);
+        z = f.z0 + this.rand() * (f.z1 - f.z0);
+      } else if (this.sleepy && (this.kind === "duck" || this.rand() < .5)) {
+        /* Sleepy animals drift towards their home, which makes them easier to round up. Ducks leave the water. */
+        const f = this.home.front;
+        ({ x, z } = herd.clampIn(this, f.x + (this.rand() - .5) * 10, f.z + (this.rand() - .5) * 10));
+      } else if (this.kind === "duck") {
         const a = this.rand() * Math.PI * 2, wet = this.rand() < .65, k = wet ? Math.sqrt(this.rand()) * .9 : 1.05 + this.rand() * .25;
         x = POND.x + Math.cos(a) * (wet ? SWIM.rx : POND.rx) * k;
         z = POND.z + Math.sin(a) * (wet ? SWIM.rz : POND.rz) * k;
@@ -206,11 +224,40 @@ class Animal {
     const K = this.K;
     this.time += dt;
     this.heart = Math.max(0, this.heart - dt);
-    const toIsla = Math.hypot(isla.x - this.x, isla.z - this.z);
-    const wanted = this.hungry && herd.carry() === this.food.id && toIsla < 22;
+    const toIsla = Math.hypot(isla.x - this.x, isla.z - this.z), clock = herd.clock;
+    const wanted = this.hungry && herd.carry() === this.food.id && toIsla < 22 && !this.path && !this.asleep;
+    this.sleepy = this.where === "out" && clock.sleepy;
     let goal = null, pace = K.walk;
 
-    if (this.state === "eat" || this.state === "happy") {
+    if (this.path) {
+      /* Walking in or out through the door, one spot at a time. */
+      goal = this.path[0];
+      pace = Math.max(K.walk * 1.3, K.come * .7);
+      this.stuck += dt;
+      const d = Math.hypot(goal.x - this.x, goal.z - this.z);
+      if (d < this.best - .2) { this.best = d; this.stuck = 0; }
+      if (d < (this.path.length > 1 ? .7 : .35) || this.stuck > 3) {
+        this.path.shift();
+        this.best = Infinity;
+        this.stuck = 0;
+        if (!this.path.length) { this.path = null; herd.arrive(this); goal = null; }
+      }
+    } else if (this.asleep) {
+      this.state = "idle";
+    } else if (this.where === "home" && !clock.dusk && this.home.gate.open && (this.leave -= dt) <= 0 && this.state !== "eat" && !wanted) {
+      herd.goOut(this);
+      goal = this.path[0];
+    } else if (this.follow) {
+      /* Trot along just behind Isla, as near as the fence allows. */
+      this.state = "follow";
+      const dx = this.x - isla.x, dz = this.z - isla.z, d = Math.hypot(dx, dz) || 1, gap = K.r + 1.3 + this.gap;
+      goal = herd.clampIn(this, isla.x + dx / d * gap, isla.z + dz / d * gap);
+      pace = K.come;
+      if (Math.hypot(goal.x - this.x, goal.z - this.z) < .4) goal = null;
+    } else if (this.state === "follow") {
+      this.state = "idle";
+      this.wait = 1;
+    } else if (this.state === "eat" || this.state === "happy") {
       this.wait -= dt;
       if (this.wait <= 0) { this.state = "idle"; this.wait = 1 + this.rand() * 3; }
     } else if (wanted) {
@@ -232,7 +279,8 @@ class Animal {
         this.best = Infinity;
       }
     }
-    if (this.state === "walk") {
+    if (this.state === "walk" && !this.path && !this.target) { this.state = "idle"; this.wait = 1; }
+    if (this.state === "walk" && !this.path) {
       goal = this.target;
       const d = Math.hypot(goal.x - this.x, goal.z - this.z);
       this.stuck += dt;
@@ -252,29 +300,30 @@ class Animal {
       /* Slow down for tight turns and near the end, so they don't skid. */
       const facing = Math.max(0, Math.cos(angleDiff(this.turn, Math.atan2(dx, dz))));
       want = pace * facing * Math.min(1, Math.hypot(dx, dz) / 1.2 + .3);
-    } else if (this.state === "come" || this.state === "eat" || this.state === "happy") {
+    } else if (!this.asleep && (this.state === "come" || this.state === "eat" || this.state === "happy")) {
       this.turn += angleDiff(this.turn, Math.atan2(isla.x - this.x, isla.z - this.z)) * (1 - Math.exp(-dt * 5));
     }
     this.speed += (want - this.speed) * (1 - Math.exp(-dt * 5));
     const nx = this.x + Math.sin(this.turn) * this.speed * dt, nz = this.z + Math.cos(this.turn) * this.speed * dt;
-    const spot = herd.keep(this, nx, nz);
+    const spot = this.path ? herd.slide(this, nx, nz) : herd.keep(this, nx, nz);
     this.x = spot.x;
     this.z = spot.z;
     this.pose(dt);
   }
 
   pose(dt) {
-    const K = this.K, moving = Math.min(1, this.speed / K.walk), swim = this.swimming;
+    const K = this.K, moving = Math.min(1, this.speed / K.walk), swim = this.swimming, sleep = this.asleep;
     this.phase += dt * this.speed * K.step;
     const s = Math.sin(this.phase), swing = .5 * Math.min(1, moving);
     this.legs.forEach((leg, i) => {
-      leg.visible = !swim;
+      leg.visible = !swim && !sleep;
       leg.rotation.x = (i === 0 || i === 3 ? s : -s) * swing;
     });
     let nod = Math.sin(this.phase) * .06 * moving;
     const munch = this.state === "eat" || (this.state === "idle" && this.grazing);
     if (munch) nod = K.peck ? K.graze * Math.max(0, Math.sin(this.time * 6)) ** 4 : K.graze + Math.sin(this.time * 5) * .06;
-    if (this.state === "happy" || this.state === "come") nod = -.15;
+    if (this.state === "happy" || this.state === "come" || this.state === "follow") nod = -.15;
+    if (sleep) nod = K.peck ? .25 : .55;
     this.nod += (nod - this.nod) * (1 - Math.exp(-dt * (K.peck ? 18 : 5)));
     this.head.rotation.x = this.nod;
     /* Birds waddle; ducks bob on the water. */
@@ -284,19 +333,26 @@ class Animal {
     if (swim) y = -.12 + Math.sin(this.time * 2.2) * .025;
     else if (!K.peck) y = Math.abs(Math.cos(this.phase)) * .04 * moving;
     if (this.state === "happy" && this.wait > .8) y += Math.abs(Math.sin(this.time * 9)) * .18;
+    if (sleep && !swim) y = -this.rest + Math.sin(this.time * 1.4) * .015;
     this.root.position.set(this.x, y, this.z);
     this.root.rotation.y = this.turn;
     /* A thought bubble shows what a hungry animal wants; a heart shows a happy one. */
-    this.sprite.visible = this.hungry || this.heart > 0;
-    this.sprite.material = this.heart > 0 ? bubble("heart") : bubble(this.food.id);
+    /* Over its head: a heart when happy, a moon when asleep, its food when hungry, and a little house when sleepy. */
+    const icon = this.heart > 0 ? "heart" : sleep ? "moon" : this.hungry ? this.food.id : this.sleepy && !this.follow && !this.path ? "house" : null;
+    this.sprite.visible = !!icon;
+    if (icon) this.sprite.material = bubble(icon);
     this.sprite.position.set(0, K.high + Math.sin(this.time * 2.4) * .08 - y, 0);
   }
 }
 
 export class Herd {
-  constructor(scene, world, chores) {
+  constructor(scene, world, chores, clock) {
     this.world = world;
     this.chores = chores;
+    this.clock = clock;
+    /* Homes that at least one animal has walked out of today. */
+    this.left = new Set();
+    this.hintTime = 0;
     const rand = seeded(77);
     this.fields = Object.fromEntries(FIELDS.map(f => [f.id, f]));
     this.animals = [];
@@ -315,23 +371,113 @@ export class Herd {
         if (K.field === "chickenyard" || K.field === "pigyard") z = f.z0 + 6 + (i * 0.61 % 1) * 12;
       }
       const a = new Animal(kind, name, look, x, z, rand);
+      a.home = world.homes.find(h => h.id === HOME_OF[kind]);
+      /* A sleeping spot of its own, in rows across the floor. */
+      const n = ANIMALS.filter(x => x[0] === kind).length, cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);
+      a.bed = a.home.slot(((i - 1) % cols + .5) / cols, (Math.floor((i - 1) / cols) + .5) / rows);
+      a.gap = (i - 1) * (K.flock ? .35 : .9);
+      a.where = "out";
       const p = this.keep(a, x, z);
       a.x = p.x;
       a.z = p.z;
-      a.pose(0);
       scene.add(a.root);
       this.animals.push(a);
       world.things.push({
         get x() { return a.x; },
         get z() { return a.z; },
         r: K.r + 2.2,
-        /* Feeding beats a nearby gate, since that's what Isla came for. */
-        keen: () => a.hungry && this.carry() === a.food.id,
-        label: () => !a.hungry ? `pat ${a.name}` : this.carry() === a.food.id ? `feed ${a.name}` : `say hello to ${a.name}`,
+        animal: a,
+        /* Feeding or leading beats a nearby gate, since that's what Isla came for. */
+        keen: () => !a.path && !a.asleep && ((a.hungry && this.carry() === a.food.id) || (a.sleepy && !a.follow)),
+        label: () => {
+          if (a.path || a.asleep) return "";
+          if (a.hungry && this.carry() === a.food.id) return `feed ${a.name}`;
+          if (a.sleepy && !a.follow) return `lead ${a.name} home`;
+          return a.hungry ? `say hello to ${a.name}` : `pat ${a.name}`;
+        },
         use: () => this.use(a)
       });
     }
     world.animals = this.animals;
+    this.morning();
+  }
+
+  /* A new day: everyone wakes up hungry in their own home, with the gates shut. */
+  morning() {
+    this.left.clear();
+    for (const g of this.world.gates) g.set(false);
+    for (const a of this.animals) {
+      Object.assign(a, { where: "home", path: null, going: null, asleep: false, follow: false, hungry: true, heart: 0, state: "idle", speed: 0, wait: a.rand() * 3 });
+      this.settle(a);
+    }
+  }
+
+  /* Pops an animal straight onto its sleeping spot. */
+  settle(a, sleep = false) {
+    Object.assign(a, { where: "home", path: null, going: null, follow: false, asleep: sleep, x: a.bed.x, z: a.bed.z, turn: a.home.turn * Math.PI / 2 + Math.PI + (a.rand() - .5) * .8 });
+    a.leave = .3 + a.rand() * 2.6;
+    a.pose(0);
+  }
+
+  out(kind) { return this.animals.filter(a => a.kind === kind && a.where !== "home"); }
+  homeCount(kind) { return this.animals.filter(a => a.kind === kind && a.where === "home" && !a.path).length; }
+  tucked(kind) { return this.homeCount(kind) === this.of(kind).length && !this.homeOf(kind).gate.open; }
+  homeOf(kind) { return this.world.homes.find(h => h.id === HOME_OF[kind]); }
+
+  /* Out through the doorway and a little way into the field. */
+  goOut(a) {
+    const h = a.home, f = h.front, dx = f.x - h.door.x, dz = f.z - h.door.z, d = Math.hypot(dx, dz), side = (a.rand() - .5) * 6, far = 2 + a.rand() * 4;
+    const end = this.clampIn({ ...a, where: "out" }, f.x + dx / d * far - dz / d * side, f.z + dz / d * far + dx / d * side);
+    Object.assign(a, { path: [h.hall, h.door, f, end], going: "out", state: "walk", best: Infinity, stuck: 0, asleep: false });
+  }
+
+  goIn(a) {
+    const h = a.home;
+    Object.assign(a, { path: [h.front, h.door, h.hall, a.bed], going: "in", follow: false, state: "walk", best: Infinity, stuck: 0 });
+  }
+
+  arrive(a) {
+    if (a.going === "out") {
+      a.where = "out";
+      this.left.add(a.home.id);
+    } else {
+      a.where = "home";
+      a.asleep = this.clock.dusk;
+      a.turn = a.home.turn * Math.PI / 2 + Math.PI;
+    }
+    Object.assign(a, { going: null, state: "idle", wait: 1 + a.rand() * 3 });
+  }
+
+  /* At bedtime anyone still out is tucked in by Grandpa. Returns their names. */
+  tuckAll() {
+    const late = [];
+    for (const a of this.animals) {
+      if (a.where !== "home" || a.path) late.push(a.name);
+      this.settle(a, true);
+    }
+    for (const h of this.world.homes) h.gate.set(false);
+    return late;
+  }
+
+  lead(a) {
+    const flock = this.animals.filter(b => b.kind === a.kind && b.where === "out" && !b.path && !b.follow && Math.hypot(b.x - a.x, b.z - a.z) < 14);
+    flock.forEach((b, i) => Object.assign(b, { follow: true, gap: i * (b.K.flock ? .45 : 1.1), heart: b === a ? 1.2 : 0 }));
+    const names = flock.length > 2 ? `${flock[0].name}, ${flock[1].name} and friends are` : flock.length === 2 ? `${flock[0].name} and ${flock[1].name} are` : `${a.name} is`;
+    this.world.say(`${names} following you to the ${a.home.name.toLowerCase()}!`, "hint");
+  }
+
+  save() { return this.animals.map(a => ({ h: a.hungry, w: a.path ? (a.going === "out" ? "out" : "home") : a.where, x: +a.x.toFixed(2), z: +a.z.toFixed(2), s: a.asleep })); }
+
+  load(list, left = []) {
+    this.left = new Set(left);
+    list?.forEach((d, i) => {
+      const a = this.animals[i];
+      if (!a || !d) return;
+      Object.assign(a, { hungry: !!d.h, where: d.w === "out" ? "out" : "home", path: null, going: null, follow: false, asleep: !!d.s, state: "idle", heart: 0 });
+      if (a.where === "home") { this.settle(a, !!d.s); a.hungry = !!d.h; }
+      else { const p = this.keep(a, d.x, d.z); a.x = p.x; a.z = p.z; }
+      a.pose(0);
+    });
   }
 
   carry() { return this.chores.carry; }
@@ -352,18 +498,23 @@ export class Herd {
       } else this.world.say(`${names} ${fed.length > 1 ? "are" : "is"} munching happily!`, "cheer");
       return;
     }
+    if (a.sleepy && !a.follow) { this.lead(a); return; }
     Object.assign(a, { state: "happy", wait: 1.6, heart: 1.6, speed: 0 });
     if (a.hungry) this.world.say(`${a.name} would like some ${a.food.name}.`, "hint");
   }
 
   /* The field an animal may roam, kept clear of its fence. */
   range(a) {
+    if (a.where === "home") {
+      const f = a.home.floor, m = a.K.r * .8;
+      return { x0: f.x0 + m, x1: Math.max(f.x0 + m, f.x1 - m), z0: f.z0 + m, z1: Math.max(f.z0 + m, f.z1 - m) };
+    }
     const f = this.fields[a.K.field], m = a.K.r + .7;
     return { x0: f.x0 + m, x1: f.x1 - m, z0: f.z0 + m, z1: f.z1 - m };
   }
 
   clampIn(a, x, z) {
-    if (a.kind === "duck") {
+    if (a.kind === "duck" && a.where !== "home") {
       const k = Math.hypot((x - POND.x) / BANK.rx, (z - POND.z) / BANK.rz);
       return k <= 1 ? { x, z } : { x: POND.x + (x - POND.x) / k, z: POND.z + (z - POND.z) / k };
     }
@@ -373,10 +524,13 @@ export class Herd {
 
   /* True when an animal could stand here. */
   free(a, x, z) {
-    for (const h of this.world.homes) if (x > h.area.x0 - 1.5 && x < h.area.x1 + 1.5 && z > h.area.z0 - 1.5 && z < h.area.z1 + 1.5) return false;
+    if (a.where !== "home") for (const h of this.world.homes) if (x > h.area.x0 - 1.5 && x < h.area.x1 + 1.5 && z > h.area.z0 - 1.5 && z < h.area.z1 + 1.5) return false;
     const p = this.world.solids.resolve(x, z, a.K.r + .3, a.kind === "duck" ? this.world.pond : undefined);
     return Math.hypot(p.x - x, p.z - z) < .01;
   }
+
+  /* Walking a path: only walls and shut gates are in the way. */
+  slide(a, x, z) { return this.world.solids.resolve(x, z, a.K.r * .8, a.kind === "duck" ? this.world.pond : undefined); }
 
   keep(a, x, z) {
     const c = this.clampIn(a, x, z);
@@ -384,7 +538,32 @@ export class Herd {
   }
 
   tick(dt, isla) {
-    for (const a of this.animals) a.update(dt, this, isla);
+    this.hintTime -= dt;
+    for (const a of this.animals) {
+      a.update(dt, this, isla);
+      const h = a.home;
+      if (a.path && !h.gate.open) {
+        /* The gate shut while it was in the doorway: it stays on whichever side it is. */
+        if (inside(a, h.area)) Object.assign(a, { where: "home", path: [a.bed], going: "in" });
+        else Object.assign(a, { where: "out", path: null, going: null, state: "idle", wait: 1 });
+      }
+      /* Anyone already home at dusk settles down to sleep. */
+      if (a.where === "home" && !a.path && !a.asleep && this.clock.dusk && a.state !== "eat") Object.assign(a, { asleep: true, state: "idle", speed: 0 });
+      if (a.follow) {
+        const d = Math.hypot(a.x - h.front.x, a.z - h.front.z);
+        if (d < 7 && h.gate.open) this.goIn(a);
+        else if (d < 9 && this.hintTime <= 0) {
+          this.hintTime = 5;
+          this.world.say(`Open the ${h.name.toLowerCase()} gate so ${a.name} can go in.`, "hint");
+        } else if (Math.hypot(a.x - isla.x, a.z - isla.z) > 26) {
+          a.follow = false;
+          if (this.hintTime <= 0) { this.hintTime = 4; this.world.say(`${a.name} lost sight of you.`, "hint"); }
+        }
+      } else if (a.sleepy && !a.path && h.gate.open && Math.hypot(a.x - h.front.x, a.z - h.front.z) < 3.5 && Math.hypot(a.x - isla.x, a.z - isla.z) < 12) {
+        /* A sleepy animal by its open door pops in when Isla comes to see. */
+        this.goIn(a);
+      }
+    }
     /* Animals nudge apart, and Isla can't walk through them. */
     const list = this.animals;
     for (let i = 0; i < list.length; i++) {
